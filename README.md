@@ -1,5 +1,7 @@
 # CDC EX
 
+<img src="assets/ex-brand/icon.png" width="80" height="80" alt="CDC EX logo" />
+
 [简体中文](docs/README.zh-CN.md) · [Operator runbook](docs/RUNBOOK.md) · [Release candidates](https://github.com/xzcode/cdc-ex/releases)
 
 CDC EX is a self-hosted, one-way change capture and synchronization service. It includes native database capture, optional Kafka endpoints, a bounded durable journal, explicit mappings, and an English/Simplified Chinese management UI.

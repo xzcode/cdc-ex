@@ -1,5 +1,7 @@
 # CDC EX
 
+<img src="../assets/ex-brand/icon.png" width="80" height="80" alt="CDC EX logo" />
+
 [English](../README.md) · [运行手册](RUNBOOK.md) · [发布候选版](https://github.com/xzcode/cdc-ex/releases)
 
 CDC EX 是一个自托管的单向数据库变更捕获与同步工具，包含原生 CDC 连接器、可选 Kafka 输入输出、持久化事件日志、显式字段映射，以及英文/简体中文管理界面。

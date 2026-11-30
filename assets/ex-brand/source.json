@@ -1,0 +1,20 @@
+{
+  "brand_version": "1.0",
+  "revision": "v1.0.0-rollout.1",
+  "repository": "xzcode/ex-brand",
+  "commit": "7086bb1e6c74a72b023703cd52630376118e7777",
+  "product": "cdc-ex",
+  "native_sha256": "0253444c763ab48140ed5e0d211c671345866469b031b8c3c96bd7575d535a41",
+  "quality": "approved source-derived raster exports; not native HD",
+  "files": {
+    "assets/ex-brand/icon.png": {
+      "sha256": "0253444c763ab48140ed5e0d211c671345866469b031b8c3c96bd7575d535a41",
+      "source": "icons/cdc-ex/native.png"
+    },
+    "cdc-web/public/ex-brand.png": {
+      "sha256": "0253444c763ab48140ed5e0d211c671345866469b031b8c3c96bd7575d535a41",
+      "source": "icons/cdc-ex/native.png"
+    }
+  },
+  "notes": "All product logos use the same locked artwork. Existing system status/notification glyphs are not product logos."
+}
