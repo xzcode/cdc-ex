@@ -244,7 +244,7 @@ onBeforeUnmount(() => { if (pollTimer) clearInterval(pollTimer); if (toastTimer)
 <template>
   <div v-if="!authenticated" class="login-shell">
     <aside class="login-story">
-      <a class="brand" href="/" aria-label="CDC EX"><span class="brand-symbol" style="background:none;border:0;padding:0;box-shadow:none"><img src="/ex-brand.png" alt="" style="width:100%;height:100%;object-fit:contain;display:block;background:none;border:0;padding:0;box-shadow:none" /></span><span>CDC <b>EX</b></span></a>
+      <a class="brand" href="/" aria-label="CDC EX"><span class="brand-symbol"><img src="/favicon.svg" alt="" /></span><span>CDC <b>EX</b></span></a>
       <div class="login-story-content"><span class="eyebrow">{{ t('dataInMotion') }}</span><h1>{{ t('loginHero') }}</h1><p>{{ t('loginHeroSub') }}</p>
         <div class="login-graph" aria-hidden="true"><span class="graph-db"><Icon name="database" :size="32" /></span><span class="graph-line"></span><span class="graph-core">EX</span><span class="graph-line"></span><span class="graph-db"><Icon name="flow" :size="32" /></span></div>
         <ul class="login-benefits"><li v-for="item in [{ title: 'reliable', sub: 'reliableSub', icon: 'shield' }, { title: 'explicit', sub: 'explicitSub', icon: 'flow' }, { title: 'visibility', sub: 'visibilitySub', icon: 'grid' }]" :key="item.title"><Icon :name="item.icon" /><div><strong>{{ t(item.title) }}</strong><span>{{ t(item.sub) }}</span></div></li></ul>
@@ -260,7 +260,7 @@ onBeforeUnmount(() => { if (pollTimer) clearInterval(pollTimer); if (toastTimer)
     </main>
   </div>
   <div v-else class="app-shell">
-    <aside class="sidebar" :class="{ open: navOpen }"><a class="brand" href="#" @click.prevent="navigate('overview')"><span class="brand-symbol" style="background:none;border:0;padding:0;box-shadow:none"><img src="/ex-brand.png" alt="" style="width:100%;height:100%;object-fit:contain;display:block;background:none;border:0;padding:0;box-shadow:none" /></span><span>CDC <b>EX</b></span></a><div class="workspace-label">{{ t('workspace') }}</div>
+    <aside class="sidebar" :class="{ open: navOpen }"><a class="brand" href="#" @click.prevent="navigate('overview')"><span class="brand-symbol"><img src="/favicon.svg" alt="" /></span><span>CDC <b>EX</b></span></a><div class="workspace-label">{{ t('workspace') }}</div>
       <nav :aria-label="t('workspace')"><button v-for="item in navigation" :key="item.id" :class="{ selected: view === item.id }" :aria-current="view === item.id ? 'page' : undefined" @click="navigate(item.id)"><Icon :name="item.icon" /><span>{{ t(item.label) }}</span><span v-if="item.id === 'tasks'" class="nav-count">{{ tasks.length }}</span></button></nav>
       <div class="sidebar-footer"><a href="https://github.com/xzcode/cdc-ex/tree/master/docs" target="_blank" rel="noopener noreferrer"><Icon name="external" :size="17" />{{ t('docs') }}</a><div class="instance"><span class="instance-icon"><Icon name="shield" :size="19" /></span><div><strong>{{ t('singleNode') }}</strong><span>{{ t('localJournal') }}</span></div></div></div>
     </aside>
