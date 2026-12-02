@@ -26,3 +26,7 @@ export type OperationalAlerts = {total:number;items:OperationalAlert[]}
 
 export type NotificationDelivery = {id:number;eventId:string;alertId:number;channel:string;taskId:string;condition:string;code:string;openedAt:number;status:string;attempts:number;updatedAt:number;error:string|null}
 export type NotificationStatus = {channels:string[];counts:Record<string,number>;recent:NotificationDelivery[];workerStatus:string}
+
+export type StructureColumn={name:string;type:string;nullable:boolean;collation:string|null}
+export type StructureShape={columns:StructureColumn[];keys:string[]}
+export type StructurePlan={taskId:string;revision:string;status:'MISSING'|'MATCHED'|'DIFFERENT';canCreate:boolean;sourceType:string;targetType:string;namespace:string;table:string;sql:string;desired:StructureShape;actual:StructureShape|null;differences:{field:string;kind:string;expected:string|null;actual:string|null}[];warnings:string[]}
