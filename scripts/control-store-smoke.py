@@ -141,6 +141,17 @@ try:
             return request("/tasks/bulk","POST",{"ids":ids,"action":action,"group":group})
         def batch_tasks():
             return [request("/tasks/"+i) for i in ids]
+        draft=request("/tasks/batch-1")
+        assert draft["definitionEditable"] is True
+        revision=draft["definitionRevision"]
+        def expect_conflict(path,method,body):
+            try:request(path,method,body)
+            except urllib.error.HTTPError as exc:assert exc.code in (400,409)
+            else:raise AssertionError("Unsafe task update accepted")
+        edited=dict(definitions[0],name="Edited draft")
+        request("/tasks/batch-1/definition","PUT",{"definition":edited,"revision":revision})
+        expect_conflict("/tasks/batch-1/metadata","PUT",{"name":"Stale","group":"Orders","revision":revision})
+        assert request("/tasks/batch-1")["name"]=="Edited draft"
         assert all(r["outcome"]=="REQUESTED" for r in bulk("start"))
         wait(lambda:all(sql("SELECT COUNT(*) FROM dst."+name)=="1" for name in ["batch_a","batch_b"]))
         wait(lambda:all(t["state"]=="CAPTURING" for t in batch_tasks()))
@@ -152,6 +163,17 @@ try:
         # Group updates while running do not change the resolved generation or offsets.
         assert all(r["outcome"]=="UPDATED" for r in bulk("group","Billing"))
         assert all(t["group"]=="Billing" and t["state"]=="CAPTURING" for t in batch_tasks())
+        running=request("/tasks/batch-1")
+        assert running["definitionEditable"] is False
+        expect_conflict("/tasks/batch-1/definition","PUT",{"definition":edited,"revision":running["definitionRevision"]})
+        renamed=request("/tasks/batch-1/metadata","PUT",{"name":"Running renamed","group":"Billing","revision":running["definitionRevision"]})
+        assert renamed["name"]=="Running renamed" and renamed["state"]=="CAPTURING"
+        copy=dict(edited,id="copied-task",name="Copied task",group="Copied",sourceOverrides={"table":"batch_a","replicationServerId":"56099"},sinkOverrides={"table":"items_1"})
+        invalid=dict(copy,sinkOverrides={"table":"batch_a"})
+        expect_conflict("/tasks/batch-1/copy","POST",{"definition":invalid,"revision":renamed["definitionRevision"]})
+        copied=request("/tasks/batch-1/copy","POST",{"definition":copy,"revision":renamed["definitionRevision"]})
+        assert copied["state"]=="DRAFT" and copied["definitionEditable"] and not (state/"tasks"/"copied-task").exists()
+        assert request("/tasks/batch-1")["state"]=="CAPTURING"
         assert all(r["outcome"]=="REQUESTED" for r in bulk("pause"))
         wait(lambda:all(t["state"]=="PAUSED" for t in batch_tasks()))
         stop();start()
