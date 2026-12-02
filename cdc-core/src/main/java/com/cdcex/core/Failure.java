@@ -20,7 +20,7 @@ public record Failure(String code,String message,String location) {
             else if(text.contains("capacity")||text.contains("byte limit")){code="CAPACITY_REACHED";message="The configured resource budget was reached. Check free space, queue progress, and the task limits before resuming.";}
             else if(text.contains("collision")){code="EVENT_IDENTITY_COLLISION";message="The same source identity produced different content. Capture stopped for investigation.";}
             else if(text.contains("cycle")||text.contains("same resource")){code="REPLICATION_CYCLE";message="The task would create a replication loop. Choose a different destination.";}
-            else if(text.contains("own")||text.contains("already running")){code="RESOURCE_OWNED";message="Another task or process owns this resource. Stop that owner before retrying.";}
+            else if(text.contains("owned")||text.contains("owns ")||text.contains("ownership")||text.contains("owner")||text.contains("already running")){code="RESOURCE_OWNED";message="Another task or process owns this resource. Stop that owner before retrying.";}
             else if(text.contains("conversion")||text.contains("precision")||text.contains("range")||text.contains("mapping")||text.contains("key")){code="MAPPING_REVIEW_REQUIRED";message="The value or key cannot be represented safely by the selected mapping. Review field types and key rules.";}
         }
         return new Failure(code,message,location);
