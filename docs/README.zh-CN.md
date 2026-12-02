@@ -71,3 +71,5 @@ mvn -B -ntp clean verify
 rc.3 之后的开发分支新增[运维中心与自动恢复](OPERATIONS.md)：长期历史监控、告警确认、任务级可选网络故障恢复，保留原有同步位点。
 
 开发版本增加全库资源分页发现、分批创建/启停，以及[邮件和 Webhook 告警通知](NOTIFICATIONS.md)。默认不发送外部通知。
+
+开发版本新增[目标结构审核与建表](STRUCTURE_MANAGEMENT.md)，支持 SQL 同族组合的缺失表创建及结构差异报告，不修改已有目标表。

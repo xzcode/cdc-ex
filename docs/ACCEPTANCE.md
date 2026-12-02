@@ -60,3 +60,5 @@ The post-rc.2 migration fixture (`CDC_TEST_CONTROL_MIGRATION=true`, `CDC_TEST_CO
 Post-rc.3 operations fixture: `CDC_TEST_OPERATIONS=true CDC_TEST_CONTROL_TYPE=SQLITE bash scripts/control-store-smoke.sh "$JAR"`. Uses a real MySQL target proxy for network interruption and tests durable history/alerts, retry policy, explicit restart review, cancellation and real schema-fault blocking.
 
 Full namespace discovery fixture enumerates 521 real MySQL tables via ordered pages. `bash scripts/notifications-smoke.sh "$JAR"` exercises verified TLS SMTP, signed HTTPS webhook retries across a hard restart, persistent delivery history and duplicate-alert suppression.
+
+Reviewed structure creation: `CDC_TEST_SOURCE_TYPE=MYSQL CDC_TEST_TARGET_TYPE=MARIADB bash scripts/structure-smoke.sh "$JAR"` (also reverse dialect and PostgreSQL/ PostgreSQL). Real target creation, stale/concurrent plan rejection, no existing-table mutation, native snapshot/stream and hard restart. The browser fixture additionally creates a missing MySQL target through the batch review dialog.

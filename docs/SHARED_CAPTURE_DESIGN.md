@@ -1,0 +1,13 @@
+# Shared capture stream: next-stage design and migration boundaries
+
+Status: design only; not enabled in this build. Existing independent workers remain authoritative.
+
+A safe shared capture group needs a single group-native source identity and durable offset/history, explicit fixed membership, a persistent group generation manifest, and independent target delivery cursors. It is not safe to simply give multiple current Debezium tasks the same replication client ID or offsets.
+
+Proposed first supported group: MySQL/MariaDB homogeneous source server, one group snapshot over the selected table list. Before opening a capture group, validate each mapped physical source/target identity, every schema, exclusive destination writer and cycle guards. Use a dedicated replication client ID and new group state directory. A group's durable receiver must commit all routed events and an ordered batch receipt to durable storage before acknowledging the shared native batch; a failed route or queue budget must not advance the native position. Keep per-table stable event identities, durable receipts and delivery progress, and use group-wide backpressure when one queue cannot accept events. Snapshot completion is group-wide, not independent from a partially completed snapshot. Recover only the exact saved group manifest and all of its journals.
+
+Do not enroll, detach, reset or silently migrate existing task generations. Initial implementation must use new group/task IDs and reviewed empty targets (or an explicitly proven cutover protocol). Interrupted snapshots, missing member journals, offsets/history expiry, schema drift and changed identities require explicit review. No cross-table atomic sink guarantee or distributed ownership is inferred from a shared source.
+
+Acceptance before production enablement: compare single/multi-table native capture; crash between durable routing of members and source acknowledgement; slow/blocked member with other members continuing only within documented durable capacity; retained duplicate replay; schema and membership changes; snapshot restart and native offset expiry. Measure native replication sessions, JVM heap, CPU and disk amplification using equivalent workloads. Do not claim a connection reduction before this implementation and real measurements.
+
+Current low-risk optimization: within one structural batch create request, saved connection definitions are resolved once per distinct connection rather than fetched independently for every resource. Existing preflight and generation validation are unchanged. The number of active tasks remains unrestricted by policy.

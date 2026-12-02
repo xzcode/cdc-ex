@@ -82,3 +82,5 @@ Upgrading from the former repository name? Read [rename and upgrade compatibilit
 The post-rc.3 development branch adds [persistent monitoring and safe automatic recovery](docs/OPERATIONS.md), including the in-app operations center and task-specific opt-in retry policies.
 
 Development additions: full namespace discovery and [external alert notifications](docs/NOTIFICATIONS.md) with persistent delivery status.
+
+Development: [reviewed SQL target table preparation](docs/STRUCTURE_MANAGEMENT.md) and read-only structural differences are available for supported SQL pairs.

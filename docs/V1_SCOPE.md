@@ -15,7 +15,7 @@ Version `0.1.0-rc.3` is a single-node release candidate. The complete V1 CI gate
 
 ## User workflows
 
-Register and test source/target connections, create a task with connection references and explicit mapping, validate it, inspect DDL preview, and start it. Managed tasks can pause gracefully, resume, stop or retry after repair while preserving their checkpoints. The UI exposes task state, delivery/journal counters, errors and bounded audit records. DDL preview is read-only; no table, publication, slot or topic is created automatically.
+Register and test source/target connections, create a task with connection references and explicit mapping, validate it, inspect DDL preview, and start it. Managed tasks can pause gracefully, resume, stop or retry after repair while preserving their checkpoints. The UI exposes task state, delivery/journal counters, errors and bounded audit records. DDL preview remains read-only. The reviewed target preparation workflow can explicitly create a missing SQL table in a supported pair after confirmation. Existing tables are never altered; publications, slots and topics are not created automatically. See [STRUCTURE_MANAGEMENT.md](STRUCTURE_MANAGEMENT.md).
 
 Comparisons require an inactive task, an empty pending queue and the caller's assertion that source writes are quiescent. They compare mapped keyed state within explicit row/byte limits, returning counts and hashed difference samples. They do not establish a distributed snapshot while writers remain active.
 

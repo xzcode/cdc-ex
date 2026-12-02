@@ -33,3 +33,5 @@ RC.3 task lifecycle: edit unstarted definitions, rename/regroup existing tasks w
 Post-rc.3 operations: [OPERATIONS.md](OPERATIONS.md), optional bounded same-generation network recovery, persistent historical metrics and in-app alerts. The existing journal/offset safety contract is unchanged.
 
 Post-rc.3 full namespace discovery and external notifications: ordered resource pagination, same-name matching, chunked task creation and lifecycle operations; [NOTIFICATIONS.md](NOTIFICATIONS.md) covers durable SMTP/HTTPS delivery.
+
+Post-rc.3 target preparation: [STRUCTURE_MANAGEMENT.md](STRUCTURE_MANAGEMENT.md), reviewed create-only SQL targets, structural difference reporting, stale plan guards and batch workspace integration. Shared capture is explicitly deferred pending the [group durability design](SHARED_CAPTURE_DESIGN.md).

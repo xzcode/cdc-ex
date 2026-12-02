@@ -40,3 +40,5 @@ Kafka publishes keyed EX CDC envelopes with `acks=all`, idempotent producer conf
 Implement the SPI with explicit prerequisites, stable physical identity, exact data encodings and a durable resume contract. Register it, add typed connection fields/capabilities to the UI, provide mapping fixtures and an isolated real-service acceptance script. Test capture→journal, journal→native checkpoint and target→sink watermark crash boundaries relevant to that connector. Add the exact fixture to V1 CI before advertising it.
 
 Detailed contracts: [MySQL](M1_RUNBOOK.md), [MariaDB](M2_MARIADB.md), [MongoDB](M3_MONGODB.md), [PostgreSQL](M4_POSTGRESQL.md), [ClickHouse](M5_CLICKHOUSE.md), [Kafka](M5K_KAFKA.md), [mappings](MAPPINGS.md).
+
+SQL providers optionally expose typed catalog structure inspection (including missing tables) and guarded create-only provisioning. Only MySQL/MariaDB family pairs and PostgreSQL native pairs are eligible; no arbitrary SQL or automatic ALTER. See [STRUCTURE_MANAGEMENT.md](STRUCTURE_MANAGEMENT.md).

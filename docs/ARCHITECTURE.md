@@ -76,3 +76,5 @@ Comparison requires an inactive task, no pending journal events and an operator 
 完整批次先进入持久日志，再推进源位点；目标提交后才推进投递水位。已投递载荷会压缩为永久去重凭据。任务映射、资源身份与结构被固定，故障后按原状态重放；目标已提交但本地未确认的窗口仍可能重复，所以不是跨系统恰好一次。位点损坏、历史过期或资源变化不会触发静默重置。
 
 The management task model supports optional group labels and restricted per-resource selectors on saved connection templates. Batch-created tasks remain separate generations and retain existing journal/identity fences. See [BATCH_TASKS.md](BATCH_TASKS.md).
+
+The create-only SQL structure API is separate from capture validation and journals. It compares physical catalog metadata, regenerates reviewed statements on the target connection, and refuses any retained generation. Shared capture is a future generation format, not a reinterpretation of existing offsets; see [SHARED_CAPTURE_DESIGN.md](SHARED_CAPTURE_DESIGN.md).
