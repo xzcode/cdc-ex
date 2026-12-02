@@ -34,6 +34,36 @@ public class MysqlProvider implements ConnectorProvider {
             try(ResultSet r=s.executeQuery()){while(r.next())result.add(r.getString(1));}
         }return result;
     }
+    private SqlStructure.Catalog structure(Connection c,MysqlTaskConfig.Endpoint e,Role role)throws Exception{
+        String server=MysqlSchema.identity(c,e);
+        String database=MysqlSchema.variable(c,"SELECT DATABASE()");
+        if(!e.database().equalsIgnoreCase(database))throw new IllegalStateException("Unexpected destination database");
+        String scope=EventCodec.digest(List.of(server,database));
+        boolean exists;
+        try(var q=c.prepareStatement("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME=?")){
+            q.setString(1,e.database());q.setString(2,e.table());try(var r=q.executeQuery()){r.next();exists=r.getLong(1)>0;}
+        }
+        if(!exists)return new SqlStructure.Catalog(scope,e.database(),e.table(),null,null);
+        var schema=MysqlSchema.read(c,e,role==Role.SINK);
+        var columns=schema.columns().stream().map(col->new SqlStructure.Column(col.name(),col.type(),col.nullable(),col.collation())).toList();
+        return new SqlStructure.Catalog(scope,e.database(),e.table(),schema.uuid(),new SqlStructure.Shape(columns,schema.keys()));
+    }
+    @Override public SqlStructure.Catalog sqlStructure(Endpoint endpoint,Role role)throws Exception{
+        var e=sql(endpoint);try(Connection c=MysqlSchema.connect(e)){return structure(c,e,role);}
+    }
+    @Override public SqlStructure.Catalog createSqlTable(Endpoint endpoint,SqlStructure.Catalog expected,SqlStructure.Shape shape)throws Exception{
+        var e=sql(endpoint);
+        try(Connection c=MysqlSchema.connect(e)){
+            var actual=structure(c,e,Role.SINK);
+            if(actual.exists()||!actual.equals(expected))throw new IllegalStateException("Target schema changed; review a fresh structure plan");
+            String ddl=SqlStructure.createSql(type(),actual.namespace(),actual.table(),shape);
+            // Deliberately no IF NOT EXISTS: a concurrent creator must produce a conflict.
+            try(var statement=c.createStatement()){statement.executeUpdate(ddl);}
+            var result=structure(c,e,Role.SINK);
+            if(!shape.equals(result.shape()))throw new IllegalStateException("Created target schema requires review");
+            return result;
+        }
+    }
     @Override public Inspection inspect(Endpoint endpoint,Role role) throws Exception {
         var e=sql(endpoint);
         try(Connection c=MysqlSchema.connect(e)){

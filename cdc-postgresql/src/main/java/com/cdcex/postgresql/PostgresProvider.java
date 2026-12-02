@@ -18,6 +18,40 @@ public final class PostgresProvider implements ConnectorProvider {
             try(var r=s.executeQuery()){while(r.next())result.add(r.getString(1));}
         }return result;
     }
+    private SqlStructure.Catalog structure(Connection c,PostgresConfig cfg,Role role)throws Exception{
+        String system=PostgresSchema.one(c,"SELECT system_identifier::text FROM pg_control_system()");
+        String database=PostgresSchema.one(c,"SELECT oid::text FROM pg_database WHERE datname=current_database()");
+        long namespace;
+        try(var q=c.prepareStatement("SELECT oid FROM pg_namespace WHERE nspname=?")){
+            q.setString(1,cfg.schema());try(var r=q.executeQuery()){if(!r.next())throw new IllegalArgumentException("Target schema must already exist");namespace=r.getLong(1);}
+        }
+        String scope=EventCodec.digest(List.of(system,database,namespace));
+        boolean exists;
+        try(var q=c.prepareStatement("SELECT EXISTS(SELECT 1 FROM pg_class WHERE relnamespace=? AND relname=?)")){
+            q.setLong(1,namespace);q.setString(2,cfg.table());try(var r=q.executeQuery()){r.next();exists=r.getBoolean(1);}
+        }
+        if(!exists)return new SqlStructure.Catalog(scope,cfg.schema(),cfg.table(),null,null);
+        var schema=role==Role.SINK?PostgresSchema.read(c,cfg,true):PostgresSchema.readForComparison(c,cfg);
+        var columns=schema.columns().stream().map(col->new SqlStructure.Column(col.name(),col.type(),col.nullable(),col.collation())).toList();
+        return new SqlStructure.Catalog(scope,cfg.schema(),cfg.table(),schema.identity(),new SqlStructure.Shape(columns,schema.keys()));
+    }
+    @Override public SqlStructure.Catalog sqlStructure(Endpoint endpoint,Role role)throws Exception{
+        var cfg=new PostgresConfig(endpoint);try(Connection c=cfg.connect()){return structure(c,cfg,role);}
+    }
+    @Override public SqlStructure.Catalog createSqlTable(Endpoint endpoint,SqlStructure.Catalog expected,SqlStructure.Shape shape)throws Exception{
+        var cfg=new PostgresConfig(endpoint);
+        try(Connection c=cfg.connect()){
+            c.setAutoCommit(false);
+            try{
+                var actual=structure(c,cfg,Role.SINK);
+                if(actual.exists()||!actual.equals(expected))throw new IllegalStateException("Target schema changed; review a fresh structure plan");
+                try(var statement=c.createStatement()){statement.executeUpdate(SqlStructure.createSql(type(),actual.namespace(),actual.table(),shape));}
+                var result=structure(c,cfg,Role.SINK);
+                if(!shape.equals(result.shape()))throw new IllegalStateException("Created target schema requires review");
+                c.commit();return result;
+            }catch(Exception failure){try{c.rollback();}catch(SQLException ignored){}throw failure;}
+        }
+    }
     @Override public Inspection inspect(Endpoint endpoint,Role role) throws Exception {
         PostgresConfig cfg=new PostgresConfig(endpoint);
         try(Connection c=cfg.connect()) {

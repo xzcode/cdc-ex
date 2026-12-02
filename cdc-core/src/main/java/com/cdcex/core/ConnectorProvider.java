@@ -34,6 +34,14 @@ public interface ConnectorProvider {
     default List<String> resourcePage(Endpoint endpoint,String query,String after,int limit)throws Exception{
         throw new UnsupportedOperationException("Resource discovery is not supported by this connector");
     }
+    /** SQL structure inspection (including absent targets). No capture offsets are opened or changed. */
+    default SqlStructure.Catalog sqlStructure(Endpoint endpoint,Role role)throws Exception{
+        throw new UnsupportedOperationException("SQL structure management is not supported");
+    }
+    /** Create only an absent target; regenerate SQL from the checked shape on the connected server. */
+    default SqlStructure.Catalog createSqlTable(Endpoint endpoint,SqlStructure.Catalog expected,SqlStructure.Shape shape)throws Exception{
+        throw new UnsupportedOperationException("SQL table creation is not supported");
+    }
     /** Bounded validation scan. Return at most limit rows; callers ask for limit+1 to detect truncation. */
     default List<Map<String,Object>> readRows(Endpoint endpoint, int limit) throws Exception {
         throw new UnsupportedOperationException("Comparison is not supported by this connector");
