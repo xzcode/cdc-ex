@@ -29,3 +29,5 @@ Post-rc.2: offline management repository migration between all three storage bac
 Post-rc.2 batch workspace: [BATCH_TASKS.md](BATCH_TASKS.md), independent resource-pair tasks, group selection/bulk operations and actual durable-counter telemetry. No change to the local journal generation fingerprint or delivery semantics.
 
 RC.3 task lifecycle: edit unstarted definitions, rename/regroup existing tasks without modifying the generation, and copy definitions to a fresh ID and destination. See [TASK_MANAGEMENT.md](TASK_MANAGEMENT.md).
+
+Post-rc.3 operations: [OPERATIONS.md](OPERATIONS.md), optional bounded same-generation network recovery, persistent historical metrics and in-app alerts. The existing journal/offset safety contract is unchanged.

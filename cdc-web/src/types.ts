@@ -1,10 +1,10 @@
 export type Locale = 'en' | 'zh'
-export type View = 'overview' | 'tasks' | 'connections' | 'audit'
+export type View = 'overview' | 'tasks' | 'connections' | 'audit' | 'operations'
 export type Connection = { id: string; name: string; type: string; options: Record<string, string>; configuredSecrets?: string[]; updated?: string | number }
 export type Mapping = { rename: Record<string, string>; conversions: Record<string, string>; exclude: string[] }
 export type Task = {
   id: string; name: string; sourceConnectionId: string; sinkConnectionId: string;
-  definitionRevision?: string; definitionEditable?: boolean; limits?: {journalBytes:number;journalEvents:number;batchSize:number;maxFailures:number};
+  nextRetryAt?: number | null; definitionRevision?: string; definitionEditable?: boolean; limits?: {journalBytes:number;journalEvents:number;batchSize:number;maxFailures:number};
   snapshotMode: string; group?: string; sourceResource?: string; sinkResource?: string; sourceOverrides?: Record<string,string>; sinkOverrides?: Record<string,string>; mapping: Mapping; state: string; error?: string; updated?: string | number;
   health?: { state: string; retries?: number; lastProgressMillis?: number; sourceTimeMillis?: number; errorCode?: string; capturedPerSecond?: number | null; deliveredPerSecond?: number | null; rateWindowMillis?: number | null; lastDeliveryDelayMillis?: number | null; journal?: { total: number; pending: number; bytes: number; acknowledged: number } }
 }
@@ -16,3 +16,10 @@ export type MappingRow = { source: string; target: string; conversion: string; e
 
 export type BatchResult = { id: string; outcome: string; code?: string }
 export type Api = <T>(path:string, method?:string, body?:unknown, timeout?:number)=>Promise<T>
+
+export type RecoveryPolicy = {enabled:boolean;maxAttempts:number;initialDelaySeconds:number}
+export type RecoveryStatus = {policy:RecoveryPolicy;attemptsUsed:number;nextRetryAt:number|null}
+export type MonitorPoint = {at:number;capturedPerSecond:number|null;deliveredPerSecond:number|null;pending:number|null;lastDeliveryDelayMillis:number|null;active:number;sampled:number;sampleCount:number;complete:boolean}
+export type MonitorHistory = {from:number;to:number;bucketMillis:number;intervalSeconds:number;retentionDays:number;collectionStatus:string;points:MonitorPoint[]}
+export type OperationalAlert = {id:number;taskId:string;condition:string;code:string;openedAt:number;lastSeenAt:number;acknowledgedAt:number|null;closedAt:number|null}
+export type OperationalAlerts = {total:number;items:OperationalAlert[]}

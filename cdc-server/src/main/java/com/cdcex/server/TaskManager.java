@@ -14,7 +14,77 @@ public final class TaskManager implements AutoCloseable {
     private final Map<String,Worker> active=new ConcurrentHashMap<>();
     private final Map<String,TaskRuntime.Health> completed=new ConcurrentHashMap<>();
     private final AtomicBoolean closing=new AtomicBoolean();
-    public TaskManager(ControlRepository store,ConnectorRegistry registry,Path directory)throws Exception{this.store=store;this.registry=registry;this.directory=directory;store.recoverInterrupted();}
+    private final OperationsStore operations;
+    private final ScheduledExecutorService maintenance=Executors.newScheduledThreadPool(2,Thread.ofPlatform().daemon().name("cdc-ops-",0).factory());
+    private record Attempt(int used,long nextAt){}
+    public record RecoveryStatus(OperationsStore.Policy policy,int attemptsUsed,Long nextRetryAt){}
+    // Pending automatic starts are intentionally session-local: restart requires explicit operator review.
+    private final Map<String,Attempt> attempts=new ConcurrentHashMap<>();
+    public TaskManager(ControlRepository store,ConnectorRegistry registry,Path directory,OperationsStore operations)throws Exception{
+        this.store=store;this.registry=registry;this.directory=directory;this.operations=operations;store.recoverInterrupted();
+        maintenance.scheduleWithFixedDelay(this::sampleOperations,1,operations.interval(),TimeUnit.SECONDS);
+        maintenance.scheduleWithFixedDelay(this::retryDue,1,1,TimeUnit.SECONDS);
+    }
+    public synchronized RecoveryStatus recovery(String id)throws Exception{
+        store.get("task",id);var p=operations.policy(id);var a=attempts.getOrDefault(id,new Attempt(0,0));
+        return new RecoveryStatus(p,a.used(),a.nextAt()==0?null:a.nextAt());
+    }
+    public synchronized RecoveryStatus recovery(String id,OperationsStore.Policy policy)throws Exception{
+        store.get("task",id);operations.policy(id,policy);
+        var a=attempts.get(id);
+        if(a!=null&&(!policy.enabled()||a.used()>=policy.maxAttempts()))attempts.put(id,new Attempt(a.used(),0));
+        store.audit("RECOVERY_POLICY",id,policy.enabled()?"ENABLED":"DISABLED");
+        return recovery(id);
+    }
+    public synchronized RecoveryStatus cancelRecovery(String id)throws Exception{
+        store.get("task",id);cancelPending(id);return recovery(id);
+    }
+    private void cancelPending(String id){
+        var a=attempts.get(id);if(a!=null&&a.nextAt()>0)attempts.put(id,new Attempt(a.used(),0));
+    }
+    private synchronized void sampleOperations(){
+        if(closing.get())return;
+        try{
+            List<OperationsStore.Observation> observations=new ArrayList<>();
+            for(var record:store.list("task")){
+                Worker w=active.get(record.id());TaskRuntime.Health h=null;String state=record.state(),error=record.error(),epoch=null;
+                if(w!=null&&w.runner!=null&&!w.stopping.get()){
+                    try{
+                        h=w.runner.runtime().health();state=h.state().name();error=h.errorCode();
+                        if(Set.of("CAPTURING","RETRYING").contains(state))epoch=w.epoch;
+                    }catch(Exception ignored){h=null;}
+                }
+                observations.add(new OperationsStore.Observation(record.id(),state,error,w!=null,epoch,h));
+            }
+            operations.sample(observations,System.currentTimeMillis(),System.nanoTime());
+        }catch(Exception e){operations.collectionFailed();System.err.println("Operational sampling unavailable; CDC workers retain their independent journals");}
+    }
+    private synchronized void retryDue(){
+        if(closing.get())return;
+        long now=System.currentTimeMillis();
+        for(var entry:List.copyOf(attempts.entrySet())){
+            String id=entry.getKey();Attempt attempt=entry.getValue();
+            if(attempt.nextAt()==0||attempt.nextAt()>now||active.containsKey(id))continue;
+            try{
+                var policy=operations.policy(id);
+                if(!policy.enabled()||attempt.used()>=policy.maxAttempts()||!store.get("task",id).state().equals("BLOCKED")){
+                    cancelPending(id);continue;
+                }
+                attempts.put(id,new Attempt(attempt.used()+1,0));
+                startInternal(id,true);
+            }catch(Exception e){
+                cancelPending(id);
+                System.err.println("Automatic recovery request failed for task "+id+"; manual review required");
+            }
+        }
+    }
+    private void scheduleRecovery(String id)throws Exception{
+        var policy=operations.policy(id);var previous=attempts.getOrDefault(id,new Attempt(0,0));
+        if(!policy.enabled()||previous.used()>=policy.maxAttempts())return;
+        long seconds=Math.min(300L,(long)policy.initialDelaySeconds()*(1L<<previous.used()));
+        attempts.put(id,new Attempt(previous.used(),System.currentTimeMillis()+seconds*1000L));
+        try{store.audit("AUTO_RETRY_SCHEDULED",id,"REQUESTED");}catch(Exception ignored){}
+    }
     Endpoint connection(String id)throws Exception{return CdcApplication.JSON.readValue(store.get("connection",id).json(),Endpoint.class);}
     TaskDefinition definition(String id)throws Exception{return CdcApplication.JSON.readValue(store.get("task",id).json(),TaskDefinition.class);}
     TaskSpec specification(String id)throws Exception{TaskDefinition d=definition(id);return d.resolve(connection(d.sourceConnectionId()),connection(d.sinkConnectionId()));}
@@ -137,7 +207,7 @@ public final class TaskManager implements AutoCloseable {
                     if(active.containsKey(id)){result.add(new BatchResult(id,"UNCHANGED",null));continue;}start(id);
                 }else{
                     // Do not clear retained errors or convert an inactive task into a paused one.
-                    if(!active.containsKey(id)){result.add(new BatchResult(id,"UNCHANGED",null));continue;}stop(id,action.equals("pause"));
+                    if(!active.containsKey(id)&&attempts.getOrDefault(id,new Attempt(0,0)).nextAt()==0){result.add(new BatchResult(id,"UNCHANGED",null));continue;}stop(id,action.equals("pause"));
                 }
                 result.add(new BatchResult(id,action.equals("group")?"UPDATED":"REQUESTED",null));
             }catch(Exception e){result.add(failure(id,e));}
@@ -145,7 +215,8 @@ public final class TaskManager implements AutoCloseable {
         return result;
     }
     public synchronized void connectionIdle(String id)throws Exception{
-        for(String task:active.keySet()){TaskDefinition d=definition(task);if(id.equals(d.sourceConnectionId())||id.equals(d.sinkConnectionId()))throw new IllegalStateException("Pause tasks before editing their connection");}
+        Set<String> owned=new HashSet<>(active.keySet());attempts.forEach((task,a)->{if(a.nextAt()>0)owned.add(task);});
+        for(String task:owned){TaskDefinition d=definition(task);if(id.equals(d.sourceConnectionId())||id.equals(d.sinkConnectionId()))throw new IllegalStateException("Pause tasks before editing their connection");}
     }
     public synchronized void updateConnection(String id,String name,Endpoint patch)throws Exception{
         connectionIdle(id);Endpoint old=connection(id);
@@ -178,15 +249,17 @@ public final class TaskManager implements AutoCloseable {
         Set<String> seen=new HashSet<>();Deque<String> pending=new ArrayDeque<>();pending.add(target);
         while(!pending.isEmpty()){String at=pending.removeFirst();if(at.equals(source))throw new IllegalStateException("Task would create a replication cycle");if(seen.add(at))pending.addAll(graph.getOrDefault(at,List.of()));}
     }
-    public synchronized void start(String id)throws Exception{
+    public synchronized void start(String id)throws Exception{startInternal(id,false);}
+    private void startInternal(String id,boolean automatic)throws Exception{
         if(closing.get()||active.containsKey(id))throw new IllegalStateException("Task is already running or server is stopping");
+        if(!automatic)attempts.remove(id);
         Worker worker=new Worker(id,specification(id));completed.remove(id);active.put(id,worker);
-        try{store.state(id,"STARTING",null);store.audit("START_TASK",id,"REQUESTED");executor.submit(worker);}
+        try{store.state(id,"STARTING",null);store.audit(automatic?"AUTO_RETRY_TASK":"START_TASK",id,"REQUESTED");executor.submit(worker);}
         catch(Exception e){active.remove(id,worker);try{store.state(id,"STOPPED","START_REQUEST_FAILED");}catch(Exception ignored){}throw e;}
     }
     public synchronized void stop(String id,boolean pause)throws Exception{
-        store.get("task",id);Worker worker=active.get(id);
-        if(worker==null){store.state(id,pause?"PAUSED":"STOPPED",null);return;}
+        store.get("task",id);cancelPending(id);Worker worker=active.get(id);
+        if(worker==null){String state=pause?"PAUSED":"STOPPED";store.state(id,state,null);try{operations.terminal(id,state,null);}catch(Exception ignored){}return;}
         worker.pause=pause;worker.stopping.set(true);if(worker.runner!=null)worker.runner.runtime().requestStop();
         store.state(id,pause?"PAUSING":"STOPPING",null);store.audit(pause?"PAUSE_TASK":"STOP_TASK",id,"REQUESTED");
     }
@@ -210,7 +283,7 @@ public final class TaskManager implements AutoCloseable {
                 }catch(Exception ignored){} // An unavailable journal is unknown, not zero.
             }
         }
-        view.put("health",health);return view;
+        view.put("health",health);Attempt a=attempts.get(d.id());view.put("nextRetryAt",a==null||a.nextAt()==0?null:a.nextAt());return view;
     }
     public List<Map<String,Object>> views()throws Exception{
         Map<String,Endpoint> endpoints=new HashMap<>();
@@ -267,33 +340,46 @@ public final class TaskManager implements AutoCloseable {
         if(value instanceof List<?> l)return l.stream().map(TaskManager::normalize).toList();return value;
     }
     private final class Worker implements Runnable{
-        final String id;final TaskSpec spec;final AtomicBoolean stopping=new AtomicBoolean();volatile TaskRunner runner;volatile boolean pause;
+        final String id;final TaskSpec spec;final String epoch=UUID.randomUUID().toString();final AtomicBoolean stopping=new AtomicBoolean();volatile TaskRunner runner;volatile boolean pause;
         Worker(String id,TaskSpec spec){this.id=id;this.spec=spec;}
         public void run(){
-            String state="STOPPED",error=null;
+            String state="STOPPED",error=null;boolean opening=false,retryable=false;
             try{
                 validateSpec(id,spec);if(stopping.get())return;
+                opening=true;
                 runner=TaskRunner.open(spec,taskDirectory(id),registry);
                 synchronized(TaskManager.this){
                     if(stopping.get())runner.runtime().requestStop();
                     else store.state(id,"CAPTURING",null);
                 }
                 runner.run();state=pause?"PAUSED":"STOPPED";
-            }catch(Exception e){state="BLOCKED";var failure=Failure.describe(e);error=failure.code()+": "+failure.message();System.err.println("Task "+id+" blocked ["+failure.code()+"] at "+failure.location());}
+            }catch(Exception e){
+                state="BLOCKED";var failure=Failure.describe(e);error=failure.code()+": "+failure.message();
+                retryable=(!opening||(runner!=null&&runner.runtime().shutdownComplete()))&&
+                    Files.isRegularFile(taskDirectory(id).resolve("journal.db"),LinkOption.NOFOLLOW_LINKS)&&RecoveryEligibility.transientNetwork(e);
+                System.err.println("Task "+id+" blocked ["+failure.code()+"] at "+failure.location());
+            }
             finally{
-                if(runner!=null){try{completed.put(id,runner.runtime().health());}catch(Exception ignored){}try{runner.close();}catch(Exception e){state="BLOCKED";error="STATE_CLOSE_FAILED";}}
+                if(runner!=null){try{completed.put(id,runner.runtime().health());}catch(Exception ignored){}try{runner.close();}catch(Exception e){state="BLOCKED";error="STATE_CLOSE_FAILED";retryable=false;}}
                 // Stop/start and the terminal state transition share the manager lock.
                 // A late pause must not overwrite the completed worker with PAUSING.
                 synchronized(TaskManager.this){
                     String terminal=stopping.get()&&error==null?(pause?"PAUSED":"STOPPED"):state;
-                    try{store.state(id,terminal,error);store.audit("TASK_FINISHED",id,error==null?terminal:error);}catch(Exception ignored){}
+                    boolean persisted=false;
+                    try{store.state(id,terminal,error);persisted=true;store.audit("TASK_FINISHED",id,error==null?terminal:error);}catch(Exception ignored){}
                     finally{active.remove(id,this);}
+                    try{operations.terminal(id,terminal,error);}catch(Exception ignored){operations.collectionFailed();}
+                    if(persisted&&retryable&&terminal.equals("BLOCKED")&&!stopping.get()&&!closing.get()){
+                        try{scheduleRecovery(id);}catch(Exception ignored){operations.collectionFailed();}
+                    }
                 }
             }
         }
     }
     @Override public void close()throws Exception{
-        closing.set(true);for(String id:List.copyOf(active.keySet()))stop(id,true);executor.shutdown();
+        closing.set(true);maintenance.shutdownNow();
+        if(!maintenance.awaitTermination(15,TimeUnit.SECONDS))System.err.println("Operational maintenance shutdown delayed");
+        for(String id:List.copyOf(active.keySet()))stop(id,true);executor.shutdown();
         if(!executor.awaitTermination(45,TimeUnit.SECONDS)){executor.shutdownNow();throw new IllegalStateException("Task shutdown timeout; recovery inspection required");}
     }
 }

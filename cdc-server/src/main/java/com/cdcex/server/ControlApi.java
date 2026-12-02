@@ -9,8 +9,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api")
 public final class ControlApi {
-    private final ControlRepository store;private final ConnectorRegistry registry;private final TaskManager tasks;
-    public ControlApi(ControlRepository store,ConnectorRegistry registry,TaskManager tasks){this.store=store;this.registry=registry;this.tasks=tasks;}
+    private final ControlRepository store;private final ConnectorRegistry registry;private final TaskManager tasks;private final OperationsStore operations;
+    public ControlApi(ControlRepository store,ConnectorRegistry registry,TaskManager tasks,OperationsStore operations){this.store=store;this.registry=registry;this.tasks=tasks;this.operations=operations;}
     public record ConnectionInput(String id,String name,Endpoint endpoint){}
     public record MetadataInput(String name,String group,String revision){}
     public record DefinitionInput(TaskDefinition definition,String revision){}
@@ -72,5 +72,14 @@ public final class ControlApi {
         var spec=tasks.specification(id);var inspection=registry.get(spec.source().type()).inspect(spec.source(),ConnectorProvider.Role.SOURCE);
         return DdlPreview.preview(spec,inspection);
     }
+    @GetMapping("/tasks/{id}/recovery") public Object recovery(@PathVariable("id") String id)throws Exception{return tasks.recovery(id);}
+    @PutMapping("/tasks/{id}/recovery") public Object recovery(@PathVariable("id") String id,@RequestBody OperationsStore.Policy policy)throws Exception{return tasks.recovery(id,policy);}
+    @PostMapping("/tasks/{id}/recovery/cancel") public Object cancelRecovery(@PathVariable("id") String id)throws Exception{return tasks.cancelRecovery(id);}
+    @GetMapping("/operations/history") public Object history(@RequestParam(name="taskId",defaultValue="") String id,@RequestParam(name="minutes",defaultValue="1440") int minutes)throws Exception{
+        if(!id.isEmpty())store.get("task",id);
+        return operations.history(id,minutes,System.currentTimeMillis());
+    }
+    @GetMapping("/operations/alerts") public Object alerts(@RequestParam(name="openOnly",defaultValue="true") boolean openOnly,@RequestParam(name="limit",defaultValue="200") int limit)throws Exception{return operations.alerts(openOnly,limit);}
+    @PostMapping("/operations/alerts/{id}/ack") public Object acknowledge(@PathVariable("id") long id)throws Exception{operations.acknowledge(id);return Map.of("acknowledged",true);}
     @GetMapping("/audit") public Object audit()throws Exception{return store.audits();}
 }

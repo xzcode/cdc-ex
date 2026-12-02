@@ -33,6 +33,11 @@ public class ServerConfiguration {
         }else value=CdcApplication.required(env,"CDC_MASTER_KEY");
         return Base64.getDecoder().decode(value);
     }
-    @Bean(destroyMethod="close") TaskManager taskManager(ControlRepository store,ConnectorRegistry registry,Ownership owner)throws Exception{return new TaskManager(store,registry,owner.directory);}
+    @Bean(destroyMethod="close") OperationsStore operationsStore(Ownership owner)throws Exception{
+        Map<String,String> env=System.getenv();
+        return new OperationsStore(owner.directory,Integer.parseInt(env.getOrDefault("CDC_MONITOR_INTERVAL_SECONDS","60")),
+            Integer.parseInt(env.getOrDefault("CDC_MONITOR_RETENTION_DAYS","30")),Integer.parseInt(env.getOrDefault("CDC_MONITOR_MAX_MIB","256")));
+    }
+    @Bean(destroyMethod="close") TaskManager taskManager(ControlRepository store,ConnectorRegistry registry,Ownership owner,OperationsStore operations)throws Exception{return new TaskManager(store,registry,owner.directory,operations);}
     @Bean ApiAuthFilter apiAuthFilter(){return new ApiAuthFilter(CdcApplication.required(System.getenv(),"CDC_ADMIN_TOKEN"));}
 }

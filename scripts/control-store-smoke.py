@@ -1,5 +1,5 @@
 """Run against the exact packaged application and isolated real services."""
-import base64,hashlib,json,os,pathlib,secrets,socket,subprocess,time,urllib.request,urllib.error
+import base64,hashlib,json,os,pathlib,secrets,socket,subprocess,time,urllib.request,urllib.error,select,socketserver,threading
 e=os.environ
 root=pathlib.Path(e["CONTROL_TEST_WORK"])
 kind=e["CDC_TEST_CONTROL_TYPE"]
@@ -18,6 +18,7 @@ env=dict(e,CDC_MODE="server",CDC_DATA_DIR=str(state),CDC_PORT=str(p),CDC_ADMIN_T
          CDC_CONTROL_MYSQL_DATABASE="cdc_control",CDC_CONTROL_MYSQL_USER="root",CDC_CONTROL_MYSQL_PASSWORD=secret,CDC_CONTROL_MYSQL_SSL_MODE="REQUIRED",
          CDC_CONTROL_MONGO_DATABASE="cdc_control",CDC_CONTROL_MONGO_TLS="false")
 env.pop("CDC_MASTER_KEY_FILE",None)
+if e.get("CDC_TEST_OPERATIONS")=="true":env["CDC_MONITOR_INTERVAL_SECONDS"]="5"
 if "CONTROL_TEST_MONGO_PORT" in e: env["CDC_CONTROL_MONGO_URI"]=f'mongodb://root:{secret}@127.0.0.1:{e["CONTROL_TEST_MONGO_PORT"]}/?authSource=admin&directConnection=true'
 proc=None
 def request(path,method="GET",body=None):
@@ -184,6 +185,100 @@ try:
         assert all(r["outcome"]=="REQUESTED" for r in bulk("stop"))
         wait(lambda:all(t["state"]=="STOPPED" for t in batch_tasks()))
         print("Batch: real MySQL discovery, two independent tasks from shared connection templates, retry, group, bulk lifecycle, retained counters, live rates and event-age samples passed.")
+    if e.get("CDC_TEST_OPERATIONS")=="true":
+        assert kind=="SQLITE"
+        class ProxyHandler(socketserver.BaseRequestHandler):
+            def handle(self):
+                try:
+                    with socket.create_connection(("127.0.0.1",int(e["CONTROL_TEST_SQL_PORT"])),timeout=5) as upstream:
+                        upstream.settimeout(None)
+                        while True:
+                            ready,_,_=select.select([self.request,upstream],[],[],30)
+                            for channel in ready:
+                                data=channel.recv(65536)
+                                if not data:return
+                                (upstream if channel is self.request else self.request).sendall(data)
+                except OSError:pass
+        class Proxy(socketserver.ThreadingTCPServer):
+            allow_reuse_address=True
+            daemon_threads=True
+        proxy_port=port()
+        proxy=None
+        thread=None
+        def online():
+            global proxy,thread
+            proxy=Proxy(("127.0.0.1",proxy_port),ProxyHandler)
+            thread=threading.Thread(target=proxy.serve_forever,daemon=True)
+            thread.start()
+        def offline():
+            global proxy,thread
+            if proxy is not None:
+                proxy.shutdown();proxy.server_close();thread.join(timeout=5);proxy=None;thread=None
+        def op_task():return request("/tasks/ops-task")
+        def recovery():return request("/tasks/ops-task/recovery")
+        def alerts():return request("/operations/alerts?openOnly=false")["items"]
+        def history():return request("/operations/history?taskId=ops-task&minutes=5")
+        def scheduled():
+            task=op_task()
+            return task["state"]=="BLOCKED" and task["nextRetryAt"] is not None
+        def delivered(i):
+            return sql("SELECT COUNT(*) FROM dst.ops_items WHERE id="+str(i))=="1" and op_task()["state"]=="CAPTURING"
+        try:
+            sql("CREATE TABLE dst.ops_items LIKE src.items")
+            online()
+            request("/connections","POST",connection("ops-source","src","items",57111))
+            dst=connection("ops-sink","dst","ops_items",57111);dst["endpoint"]["options"]["port"]=str(proxy_port)
+            request("/connections","POST",dst)
+            request("/tasks","POST",{"id":"ops-task","name":"Network recovery fixture","sourceConnectionId":"ops-source","sinkConnectionId":"ops-sink","snapshotMode":"initial","maxFailures":1})
+            assert recovery()["policy"]["enabled"] is False
+            policy={"enabled":True,"maxAttempts":2,"initialDelaySeconds":10}
+            assert request("/tasks/ops-task/recovery","PUT",policy)["policy"]==policy
+            request("/tasks/ops-task/start","POST")
+            wait(lambda:delivered(3))
+            wait(lambda:any(p["complete"] for p in history()["points"]))
+            sql("INSERT INTO src.items VALUES(4,'ops-stream')")
+            wait(lambda:delivered(4))
+            wait(lambda:any((p["deliveredPerSecond"] or 0)>0 for p in history()["points"]))
+            # Disconnect only the target's TCP endpoint. Native capture can continue.
+            offline()
+            sql("INSERT INTO src.items VALUES(5,'during-outage')")
+            wait(scheduled,60)
+            assert op_task()["health"]["journal"]["pending"]>=1
+            alert=next(a for a in alerts() if a["taskId"]=="ops-task" and a["condition"]=="TASK_BLOCKED" and a["closedAt"] is None)
+            request("/operations/alerts/"+str(alert["id"])+"/ack","POST")
+            reviewed=next(a for a in alerts() if a["id"]==alert["id"])
+            assert reviewed["acknowledgedAt"] is not None and reviewed["closedAt"] is None
+            online()
+            wait(lambda:delivered(5),90)
+            assert recovery()["attemptsUsed"]==1
+            wait(lambda:next(a for a in alerts() if a["id"]==alert["id"])["closedAt"] is not None)
+            assert next(a for a in alerts() if a["id"]==alert["id"])["acknowledgedAt"]==reviewed["acknowledgedAt"]
+            # Operator cancellation must win before the scheduled automatic start.
+            offline();sql("INSERT INTO src.items VALUES(6,'cancelled-retry')")
+            wait(scheduled,60)
+            request("/tasks/ops-task/recovery/cancel","POST")
+            assert recovery()["nextRetryAt"] is None
+            online();request("/tasks/ops-task/start","POST");wait(lambda:delivered(6),90)
+            # Pending automatic starts must not survive a service restart.
+            offline();sql("INSERT INTO src.items VALUES(7,'restart-review')")
+            wait(scheduled,60)
+            old_points={p["at"] for p in history()["points"]}
+            assert old_points
+            stop(kill=True);online();start()
+            assert recovery()["policy"]==policy and recovery()["nextRetryAt"] is None
+            assert op_task()["state"]=="BLOCKED"
+            assert old_points.issubset({p["at"] for p in history()["points"]})
+            assert next(a for a in alerts() if a["id"]==alert["id"])["acknowledgedAt"]==reviewed["acknowledgedAt"]
+            request("/tasks/ops-task/start","POST");wait(lambda:delivered(7),90)
+            request("/tasks/ops-task/pause","POST");wait(lambda:op_task()["state"]=="PAUSED")
+            # A real schema fault must not be automatically restarted.
+            sql("ALTER TABLE dst.ops_items ADD COLUMN extra INT NOT NULL DEFAULT 0")
+            request("/tasks/ops-task/start","POST")
+            wait(lambda:op_task()["state"]=="BLOCKED")
+            assert recovery()["nextRetryAt"] is None
+            assert any(a["taskId"]=="ops-task" and a["condition"]=="TASK_BLOCKED" and a["closedAt"] is None for a in alerts())
+            print("Operations: real target network interruption, same-generation automatic restart, cancellation, explicit restart review, durable history, alert acknowledgement and schema-fault blocking passed.")
+        finally:offline()
     if e.get("CDC_TEST_CONTROL_MIGRATION")=="true":
         assert kind=="SQLITE" and count==1
         def local_hashes():

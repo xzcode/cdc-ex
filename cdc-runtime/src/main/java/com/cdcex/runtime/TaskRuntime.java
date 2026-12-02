@@ -12,6 +12,8 @@ public final class TaskRuntime {
     private final int batchSize,maxFailures;
     private final AtomicBoolean stopping=new AtomicBoolean();
     private volatile State state=State.STARTING;
+    private volatile boolean shutdownComplete;
+    public boolean shutdownComplete(){return shutdownComplete;}
     private volatile int retries;
     private volatile long lastProgressMillis,sourceTimeMillis;
     private volatile String errorCode;
@@ -85,6 +87,7 @@ public final class TaskRuntime {
                 sink.close();
                 if(!failed) state=State.STOPPED;
             }
+            shutdownComplete=true;
         }
     }
 }

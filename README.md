@@ -78,3 +78,5 @@ EX CDC supports SQLite (default), MySQL or MongoDB for encrypted connection/task
 The development branch adds multi-resource batch creation, grouping, bulk lifecycle actions, and measured throughput/event-age monitoring. See [Batch tasks and telemetry](docs/BATCH_TASKS.md).
 
 Upgrading from the former repository name? Read [rename and upgrade compatibility](docs/BRAND_COMPATIBILITY.md) before changing your Compose project or data directory.
+
+The post-rc.3 development branch adds [persistent monitoring and safe automatic recovery](docs/OPERATIONS.md), including the in-app operations center and task-specific opt-in retry policies.

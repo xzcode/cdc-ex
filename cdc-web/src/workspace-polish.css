@@ -375,3 +375,15 @@ pre { font-size: 12px; color: #435c73; background: #f4f7f9; border-color: #dce3e
 @media(max-width:480px){.page-heading>.heading-actions{width:100%}.heading-actions .button{min-height:38px;font-size:12px}.bulk-actions .button{padding:7px 9px;font-size:11px}.monitor-values{grid-template-columns:repeat(2,minmax(0,1fr))}.monitor-values>div:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);padding:10px 0 0}.batch-discovery>.button{flex:1}.batch-discovery .search-box{flex-basis:100%}.monitor-legend small{width:100%;margin-left:0}}
 
 .editor-body>.notice{margin:12px 0}.editor-endpoint{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px;background:#f9fbfc;display:flex;flex-direction:column;gap:10px}.editor-endpoint .field{margin:0}.editor-endpoint .check-field{font-weight:600}.editor-endpoint .field-hint{margin:0}.editor-body .editor-lock{margin-top:16px}.editor-body textarea{min-height:120px}.editor-body .section-divider{margin-top:20px}.detail-tools{flex-wrap:wrap}
+
+/* Durable operations center. */
+.operations-layout{display:flex;flex-direction:column;gap:18px}
+.operations-toolbar{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;padding:16px 22px}
+.operations-toolbar .field{flex:1 1 190px;min-width:0;max-width:320px;margin:0}
+.ops-status{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin-left:auto;font-size:11px;color:#697d8d}
+.operations-chart{padding:0 22px 14px}.operations-chart svg{width:100%;height:auto;max-height:240px;color:#657589}
+.operations-alerts{margin-top:14px}.operations-alerts table,.ops-samples table{min-width:680px}
+.operations-alerts td{vertical-align:middle}.operations-alerts .table-caption{display:block;overflow-wrap:anywhere}
+.recovery-settings summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.recovery-settings form{padding-top:12px}.recovery-grid{margin-top:14px}.recovery-settings .detail-list{margin-top:12px}.recovery-settings .notice{margin:10px 0}
+@media(max-width:760px){.operations-toolbar{padding:12px 14px}.ops-status{margin-left:0}.operations-chart{padding:0 14px 10px}.operations-layout>.panel>.panel-header{flex-wrap:wrap;gap:10px}.operations-toolbar .field{max-width:none}.operations-toolbar .field select{width:100%}}
