@@ -122,6 +122,25 @@ try:
         source_discovery=request("/connections/source-1/resources?query=batch_")
         assert source_discovery=={"resources":["batch_a","batch_b"],"truncated":False}
         assert request("/connections/target-1/resources?query=batch_&limit=1")=={"resources":["batch_a"],"truncated":True}
+        # Traverse the namespace in pages smaller than its catalog.
+        page=request("/connections/source-1/resources/page?query=batch_&limit=1")
+        assert page=={"resources":["batch_a"],"nextAfter":"batch_a"}
+        page=request("/connections/source-1/resources/page?query=batch_&limit=1&after=batch_a")
+        assert page=={"resources":["batch_b"],"nextAfter":None}
+        assert request("/connections/source-1/resources/page?query=batch_&limit=1&after=batch_b")=={"resources":[],"nextAfter":None}
+        # More than the previous default response limit, with empty real InnoDB tables.
+        sql("CREATE DATABASE catalog")
+        for start_at in range(0,521,100):
+            sql(";".join("CREATE TABLE catalog.t%04d(id BIGINT PRIMARY KEY)"%i for i in range(start_at,min(start_at+100,521))))
+        request("/connections","POST",connection("catalog","catalog","t0000",56090))
+        found=[];after=""
+        while True:
+            page=request("/connections/catalog/resources/page?limit=100&after="+after)
+            found.extend(page["resources"])
+            if page["nextAfter"] is None:break
+            after=page["nextAfter"]
+        assert found==["t%04d"%i for i in range(521)]
+        print("Catalog: 521 real MySQL tables enumerated without the previous 500-item response boundary.")
         definitions=[{"id":"batch-"+str(i),"name":"Batch "+str(i),"group":"Orders",
                       "sourceConnectionId":"source-1","sinkConnectionId":"target-1","snapshotMode":"initial",
                       "sourceOverrides":{"table":name,"replicationServerId":str(56000+i)},

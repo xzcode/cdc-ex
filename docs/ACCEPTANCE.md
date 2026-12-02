@@ -58,3 +58,5 @@ The control-store integration scripts exercise SQLite, MySQL and MongoDB indepen
 The post-rc.2 migration fixture (`CDC_TEST_CONTROL_MIGRATION=true`, `CDC_TEST_CONTROL_TYPE=SQLITE`) exercises all six directed backend switches using a real MySQL CDC task, compares API metadata and hashes local task files while stopped, rejects unsafe migration requests, and resumes the original generation after each switch. See the corresponding CI job for actual execution evidence.
 
 Post-rc.3 operations fixture: `CDC_TEST_OPERATIONS=true CDC_TEST_CONTROL_TYPE=SQLITE bash scripts/control-store-smoke.sh "$JAR"`. Uses a real MySQL target proxy for network interruption and tests durable history/alerts, retry policy, explicit restart review, cancellation and real schema-fault blocking.
+
+Full namespace discovery fixture enumerates 521 real MySQL tables via ordered pages. `bash scripts/notifications-smoke.sh "$JAR"` exercises verified TLS SMTP, signed HTTPS webhook retries across a hard restart, persistent delivery history and duplicate-alert suppression.

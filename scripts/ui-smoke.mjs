@@ -205,7 +205,7 @@ try {
   await batchDialog.getByLabel('Destination',{exact:true}).selectOption(sinkId)
   await batchDialog.getByLabel('Replication client ID (source)',{exact:true}).fill(String(replicationId+20))
   await batchDialog.getByLabel('Filter resource names',{exact:true}).fill('batch_')
-  await batchDialog.getByRole('button',{name:'Discover resources',exact:true}).click()
+  await batchDialog.getByRole('button',{name:'Discover full namespace',exact:true}).click()
   await expect(batchDialog.locator('.batch-table tbody tr')).toHaveCount(2,{timeout:30000})
   await batchDialog.getByLabel('Select all',{exact:true}).check()
   await capture('batch-create.png')

@@ -13,7 +13,7 @@ Environment settings (Compose forwards them):
 
 Aggregate and individual active-task series are available. The first sample of a worker or a long gap has unknown rates; rates are durable counter deltas, not estimates from wall time or sequence IDs. The history query aggregates samples into at most about 241 time buckets; incomplete rate coverage is marked and the chart draws gaps. Pending counts refer to observed active workers; the maximum last-delivery event age per bucket is not current source lag. No historic data before this module is fabricated.
 
-The in-app alert center records observed BLOCKED and RETRYING states. A repeated task/condition/code is deduplicated; a changed code opens a new alert. Acknowledgement is durable and does not change task state. Cleared conditions are retained for the configured retention interval. There is no outbound webhook, email, SMS, or external alert delivery in this stage.
+The in-app alert center records observed BLOCKED and RETRYING states. A repeated task/condition/code is deduplicated; a changed code opens a new alert. Acknowledgement is durable and does not change task state. Cleared conditions are retained for the configured retention interval. The later external delivery module supports deployment-configured SMTP and HTTPS Webhook for new alert openings; see [NOTIFICATIONS.md](NOTIFICATIONS.md). SMS is not supported.
 
 ## Safe automatic recovery
 

@@ -119,6 +119,7 @@ jobs:
           - {name: Six offline management database migration directions, script: control-store, control: SQLITE, migration: true}
           - {name: Multi-resource batch tasks and runtime telemetry, script: control-store, control: SQLITE, batch: true}
           - {name: Persistent operations history and network recovery, script: control-store, control: SQLITE, operations: true}
+          - {name: Verified SMTP and HTTPS notification delivery, script: notifications}
     env:
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:MaxDirectMemorySize=64m
       CDC_TEST_SOURCE_TYPE: ${{ matrix.source }}

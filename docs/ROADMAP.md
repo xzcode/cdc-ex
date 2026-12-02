@@ -31,3 +31,5 @@ Post-rc.2 batch workspace: [BATCH_TASKS.md](BATCH_TASKS.md), independent resourc
 RC.3 task lifecycle: edit unstarted definitions, rename/regroup existing tasks without modifying the generation, and copy definitions to a fresh ID and destination. See [TASK_MANAGEMENT.md](TASK_MANAGEMENT.md).
 
 Post-rc.3 operations: [OPERATIONS.md](OPERATIONS.md), optional bounded same-generation network recovery, persistent historical metrics and in-app alerts. The existing journal/offset safety contract is unchanged.
+
+Post-rc.3 full namespace discovery and external notifications: ordered resource pagination, same-name matching, chunked task creation and lifecycle operations; [NOTIFICATIONS.md](NOTIFICATIONS.md) covers durable SMTP/HTTPS delivery.

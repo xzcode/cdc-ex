@@ -80,3 +80,5 @@ The development branch adds multi-resource batch creation, grouping, bulk lifecy
 Upgrading from the former repository name? Read [rename and upgrade compatibility](docs/BRAND_COMPATIBILITY.md) before changing your Compose project or data directory.
 
 The post-rc.3 development branch adds [persistent monitoring and safe automatic recovery](docs/OPERATIONS.md), including the in-app operations center and task-specific opt-in retry policies.
+
+Development additions: full namespace discovery and [external alert notifications](docs/NOTIFICATIONS.md) with persistent delivery status.

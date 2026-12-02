@@ -69,3 +69,5 @@ mvn -B -ntp clean verify
 从旧仓库升级时，请先阅读[品牌更名与兼容性](BRAND_COMPATIBILITY.md)，保留原 Compose 项目名称及持久化数据卷。
 
 rc.3 之后的开发分支新增[运维中心与自动恢复](OPERATIONS.md)：长期历史监控、告警确认、任务级可选网络故障恢复，保留原有同步位点。
+
+开发版本增加全库资源分页发现、分批创建/启停，以及[邮件和 Webhook 告警通知](NOTIFICATIONS.md)。默认不发送外部通知。
