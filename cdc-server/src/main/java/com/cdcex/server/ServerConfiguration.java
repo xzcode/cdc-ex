@@ -38,6 +38,7 @@ public class ServerConfiguration {
         return new OperationsStore(owner.directory,Integer.parseInt(env.getOrDefault("CDC_MONITOR_INTERVAL_SECONDS","60")),
             Integer.parseInt(env.getOrDefault("CDC_MONITOR_RETENTION_DAYS","30")),Integer.parseInt(env.getOrDefault("CDC_MONITOR_MAX_MIB","256")));
     }
-    @Bean(destroyMethod="close") TaskManager taskManager(ControlRepository store,ConnectorRegistry registry,Ownership owner,OperationsStore operations)throws Exception{return new TaskManager(store,registry,owner.directory,operations);}
+    @Bean(destroyMethod="close") NotificationDispatcher notificationDispatcher(OperationsStore operations)throws Exception{return new NotificationDispatcher(operations,System.getenv());}
+    @Bean(destroyMethod="close") TaskManager taskManager(ControlRepository store,ConnectorRegistry registry,Ownership owner,OperationsStore operations,NotificationDispatcher notifications)throws Exception{return new TaskManager(store,registry,owner.directory,operations);}
     @Bean ApiAuthFilter apiAuthFilter(){return new ApiAuthFilter(CdcApplication.required(System.getenv(),"CDC_ADMIN_TOKEN"));}
 }

@@ -30,6 +30,7 @@ public final class OperationsStore implements AutoCloseable {
     private final long budget;
     private Map<String,Baseline> baselines=new HashMap<>();
     private volatile String status="STARTING";
+    private Set<String> notificationChannels=Set.of();
 
     public OperationsStore(Path directory,int interval,int retention,int maxMiB)throws Exception{
         if(interval<5||interval>300||retention<1||retention>90||maxMiB<16||maxMiB>4096)
@@ -49,6 +50,8 @@ public final class OperationsStore implements AutoCloseable {
             s.execute("CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT,task TEXT NOT NULL,condition TEXT NOT NULL,code TEXT NOT NULL,opened INTEGER NOT NULL,seen INTEGER NOT NULL,ack INTEGER,closed INTEGER)");
             s.execute("CREATE UNIQUE INDEX IF NOT EXISTS alert_open ON alerts(task,condition) WHERE closed IS NULL");
             s.execute("CREATE INDEX IF NOT EXISTS alerts_closed ON alerts(closed)");
+            s.execute("CREATE TABLE IF NOT EXISTS notification_outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL UNIQUE,alert_id INTEGER NOT NULL,channel_key TEXT NOT NULL,task TEXT NOT NULL,condition TEXT NOT NULL,code TEXT NOT NULL,opened INTEGER NOT NULL,status TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT,UNIQUE(alert_id,channel_key))");
+            s.execute("CREATE INDEX IF NOT EXISTS notification_due ON notification_outbox(status,next_at,id)");
         }catch(Exception e){db.close();throw e;}
         if(Files.getFileStore(file).supportsFileAttributeView("posix"))Files.setPosixFilePermissions(file,PosixFilePermissions.fromString("rw-------"));
     }
@@ -90,6 +93,13 @@ public final class OperationsStore implements AutoCloseable {
         }
         try(var q=db.prepareStatement("INSERT INTO alerts(task,condition,code,opened,seen) VALUES(?,?,?,?,?) ON CONFLICT(task,condition) WHERE closed IS NULL DO UPDATE SET seen=MAX(seen,excluded.seen)")){
             q.setString(1,id);q.setString(2,condition);q.setString(3,safe);q.setLong(4,now);q.setLong(5,now);q.executeUpdate();
+        }
+        if(!notificationChannels.isEmpty()){
+            try(var q=db.prepareStatement("INSERT OR IGNORE INTO notification_outbox(event_id,alert_id,channel_key,task,condition,code,opened,status,next_at,updated) SELECT ?,id,?,task,condition,code,opened,'PENDING',?,? FROM alerts WHERE task=? AND condition=? AND closed IS NULL AND opened=?")){
+                for(String channel:notificationChannels){
+                    q.setString(1,UUID.randomUUID().toString());q.setString(2,channel);q.setLong(3,now);q.setLong(4,now);q.setString(5,id);q.setString(6,condition);q.setLong(7,now);q.executeUpdate();
+                }
+            }
         }
     }
     public synchronized void terminal(String id,String state,String error)throws Exception{
@@ -150,6 +160,7 @@ public final class OperationsStore implements AutoCloseable {
             for(var o:observations)observe(o.id(),o.state(),o.error(),now);
             try(var q=db.prepareStatement("DELETE FROM alerts WHERE closed IS NOT NULL AND closed<?")){q.setLong(1,cutoff);q.executeUpdate();}
             try(var q=db.prepareStatement("DELETE FROM samples WHERE at<?")){q.setLong(1,cutoff);q.executeUpdate();}
+            try(var q=db.prepareStatement("DELETE FROM notification_outbox WHERE status IN ('SENT','FAILED','CANCELLED') AND updated<? AND NOT EXISTS (SELECT 1 FROM alerts WHERE alerts.id=notification_outbox.alert_id AND alerts.closed IS NULL)")){q.setLong(1,cutoff);q.executeUpdate();}
         });
         if(Files.getFileStore(file).getUsableSpace()<128L*1024*1024){status="DISK_GUARD";return;}
         if(Math.multiplyExact(pragma("page_count")-pragma("freelist_count"),pragma("page_size"))>=budget){status="CAPACITY_REACHED";return;}
@@ -179,6 +190,48 @@ public final class OperationsStore implements AutoCloseable {
             try(var r=q.executeQuery()){while(r.next())points.add(new Point(r.getLong(1),nullableDouble(r,2),nullableDouble(r,3),nullableLong(r,4),nullableLong(r,5),r.getInt(6),r.getInt(7),r.getInt(8),r.getBoolean(9)));}
         }
         return new History(from,now,bucket,interval,retention,status,List.copyOf(points));
+    }
+    record NotificationJob(long id,String eventId,long alertId,String channelKey,String taskId,String condition,String code,long openedAt,int attempts){}
+    public record Notification(long id,String eventId,long alertId,String channel,String taskId,String condition,String code,long openedAt,String status,int attempts,long updatedAt,String error){}
+    synchronized void configureNotifications(Set<String> keys)throws Exception{
+        notificationChannels=Set.copyOf(keys);
+        // A crash during transmission can duplicate delivery; the event ID stays unchanged.
+        try(var q=db.prepareStatement("UPDATE notification_outbox SET status='PENDING' WHERE status='SENDING'")){q.executeUpdate();}
+        List<Long> cancel=new ArrayList<>();
+        try(var q=db.createStatement();var r=q.executeQuery("SELECT id,channel_key FROM notification_outbox WHERE status='PENDING'")){
+            while(r.next())if(!keys.contains(r.getString(2)))cancel.add(r.getLong(1));
+        }
+        for(long id:cancel)finishNotification(id,"CANCELLED","CHANNEL_CHANGED",0);
+    }
+    synchronized NotificationJob nextNotification(long now)throws Exception{
+        try(var q=db.prepareStatement("SELECT id,event_id,alert_id,channel_key,task,condition,code,opened,attempts FROM notification_outbox WHERE status='PENDING' AND next_at<=? ORDER BY next_at,id LIMIT 1")){
+            q.setLong(1,now);try(var r=q.executeQuery()){
+                return r.next()?new NotificationJob(r.getLong(1),r.getString(2),r.getLong(3),r.getString(4),r.getString(5),r.getString(6),r.getString(7),r.getLong(8),r.getInt(9)):null;
+            }
+        }
+    }
+    synchronized void beginNotification(long id)throws Exception{
+        try(var q=db.prepareStatement("UPDATE notification_outbox SET status='SENDING',attempts=attempts+1,updated=? WHERE id=? AND status='PENDING'")){
+            q.setLong(1,System.currentTimeMillis());q.setLong(2,id);
+            if(q.executeUpdate()!=1)throw new IllegalStateException("Notification not pending");
+        }
+    }
+    synchronized void finishNotification(long id,String status,String error,long next)throws Exception{
+        try(var q=db.prepareStatement("UPDATE notification_outbox SET status=?,error=?,next_at=?,updated=? WHERE id=?")){
+            q.setString(1,status);q.setString(2,error);q.setLong(3,next);q.setLong(4,System.currentTimeMillis());q.setLong(5,id);q.executeUpdate();
+        }
+    }
+    public synchronized Map<String,Long> notificationCounts()throws Exception{
+        Map<String,Long> result=new LinkedHashMap<>();
+        try(var q=db.createStatement();var r=q.executeQuery("SELECT status,COUNT(*) FROM notification_outbox GROUP BY status")){while(r.next())result.put(r.getString(1),r.getLong(2));}
+        return result;
+    }
+    public synchronized List<Notification> notifications(int limit)throws Exception{
+        if(limit<1||limit>1000)throw new IllegalArgumentException("Invalid notification limit");
+        List<Notification> result=new ArrayList<>();
+        try(var q=db.prepareStatement("SELECT id,event_id,alert_id,channel_key,task,condition,code,opened,status,attempts,updated,error FROM notification_outbox ORDER BY id DESC LIMIT ?")){
+            q.setInt(1,limit);try(var r=q.executeQuery()){while(r.next())result.add(new Notification(r.getLong(1),r.getString(2),r.getLong(3),r.getString(4).split(":",2)[0],r.getString(5),r.getString(6),r.getString(7),r.getLong(8),r.getString(9),r.getInt(10),r.getLong(11),r.getString(12)));}
+        }return List.copyOf(result);
     }
     @Override public synchronized void close()throws Exception{db.close();}
 }

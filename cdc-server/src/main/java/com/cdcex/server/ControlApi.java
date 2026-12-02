@@ -9,8 +9,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api")
 public final class ControlApi {
-    private final ControlRepository store;private final ConnectorRegistry registry;private final TaskManager tasks;private final OperationsStore operations;
-    public ControlApi(ControlRepository store,ConnectorRegistry registry,TaskManager tasks,OperationsStore operations){this.store=store;this.registry=registry;this.tasks=tasks;this.operations=operations;}
+    private final ControlRepository store;private final ConnectorRegistry registry;private final TaskManager tasks;private final OperationsStore operations;private final NotificationDispatcher notifications;
+    public ControlApi(ControlRepository store,ConnectorRegistry registry,TaskManager tasks,OperationsStore operations,NotificationDispatcher notifications){this.store=store;this.registry=registry;this.tasks=tasks;this.operations=operations;this.notifications=notifications;}
     public record ConnectionInput(String id,String name,Endpoint endpoint){}
     public record MetadataInput(String name,String group,String revision){}
     public record DefinitionInput(TaskDefinition definition,String revision){}
@@ -94,5 +94,6 @@ public final class ControlApi {
     }
     @GetMapping("/operations/alerts") public Object alerts(@RequestParam(name="openOnly",defaultValue="true") boolean openOnly,@RequestParam(name="limit",defaultValue="200") int limit)throws Exception{return operations.alerts(openOnly,limit);}
     @PostMapping("/operations/alerts/{id}/ack") public Object acknowledge(@PathVariable("id") long id)throws Exception{operations.acknowledge(id);return Map.of("acknowledged",true);}
+    @GetMapping("/operations/notifications") public Object notifications()throws Exception{return notifications.status();}
     @GetMapping("/audit") public Object audit()throws Exception{return store.audits();}
 }
