@@ -1,6 +1,7 @@
 <script setup lang="ts">
 withDefaults(defineProps<{ name: string; size?: number }>(), { size: 20 })
 const paths: Record<string, string[]> = {
+  bell: ['M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9','M10 21h4'],
   activity: ['M3 12h4l3-8 4 16 3-8h4'],
   grid: ['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
   flow: ['M4 4h6v6H4z M14 14h6v6h-6z', 'M10 7h5a2 2 0 0 1 2 2v5', 'm14 11 3 3 3-3'],

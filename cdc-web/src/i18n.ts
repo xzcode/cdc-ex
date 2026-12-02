@@ -1,6 +1,20 @@
 import type { Locale } from './types'
 
 const en = {
+  notificationTitle: "External alert delivery",
+  notificationHint: "Configure SMTP and HTTPS Webhook destinations in the server environment. Only new alert openings are delivered. A successful send means the receiving service accepted it, not that a person read it.",
+  notificationChannels: "Channels",
+  notificationEmail: "Email",
+  notificationWebhook: "Webhook",
+  notificationSent: "Accepted",
+  notificationPending: "Pending",
+  notificationSending: "Sending",
+  notificationFailed: "Failed",
+  notificationCancelled: "Cancelled",
+  notificationDisabled: "Disabled",
+  notificationReady: "Ready",
+  notificationAttempts: "Attempts",
+  notificationEmpty: "No notification deliveries yet.",
   discoverAll: "Discover full namespace",
   catalogProgress: "Discovered {n} resources…",
   cancelScan: "Cancel discovery",
@@ -216,6 +230,20 @@ const en = {
 
 type Messages = typeof en
 const zh: Messages = {
+  notificationTitle: "外部告警通知",
+  notificationHint: "在服务端环境变量中配置 SMTP 与 HTTPS Webhook。仅发送新产生的告警；发送成功表示接收服务已受理，不代表用户已读。",
+  notificationChannels: "通知渠道",
+  notificationEmail: "邮件",
+  notificationWebhook: "Webhook",
+  notificationSent: "发送成功",
+  notificationPending: "待发送",
+  notificationSending: "发送中",
+  notificationFailed: "失败",
+  notificationCancelled: "已取消",
+  notificationDisabled: "未启用",
+  notificationReady: "就绪",
+  notificationAttempts: "发送次数",
+  notificationEmpty: "暂无通知投递记录。",
   discoverAll: "发现全库资源",
   catalogProgress: "已发现 {n} 个资源…",
   cancelScan: "取消发现",

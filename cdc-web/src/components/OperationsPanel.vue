@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import {computed,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import Icon from './Icon.vue'
-import type {Api,Task,MonitorHistory,OperationalAlerts,MonitorPoint} from '../types'
+import type {Api,Task,MonitorHistory,OperationalAlerts,MonitorPoint,NotificationStatus} from '../types'
 const props=defineProps<{tasks:Task[];api:Api;t:(key:string,values?:Record<string,string|number>)=>string;rate:(value?:number|null)=>string;duration:(value?:number|null)=>string;date:(value?:string|number)=>string}>()
 const emit=defineEmits<{openTask:[id:string]}>()
 const taskId=ref(''),minutes=ref(1440),openOnly=ref(true),history=ref<MonitorHistory|null>(null),alerts=ref<OperationalAlerts|null>(null),error=ref(''),loading=ref(false),acking=ref<number|null>(null)
+const notifications=ref<NotificationStatus|null>(null)
 const ranges=[{value:60,key:'rangeHour'},{value:360,key:'range6Hours'},{value:1440,key:'rangeDay'},{value:10080,key:'rangeWeek'},{value:43200,key:'rangeMonth'}]
 let timer:ReturnType<typeof setInterval>|undefined,sequence=0
 async function load(){
  const request=++sequence;loading.value=true;error.value=''
  try{
-  const [h,a]=await Promise.all([props.api<MonitorHistory>('/operations/history?minutes='+minutes.value+'&taskId='+encodeURIComponent(taskId.value)),props.api<OperationalAlerts>('/operations/alerts?openOnly='+openOnly.value)])
-  if(request===sequence){history.value=h;alerts.value=a}
+  const [h,a,n]=await Promise.all([props.api<MonitorHistory>('/operations/history?minutes='+minutes.value+'&taskId='+encodeURIComponent(taskId.value)),props.api<OperationalAlerts>('/operations/alerts?openOnly='+openOnly.value),props.api<NotificationStatus>('/operations/notifications')])
+  if(request===sequence){history.value=h;alerts.value=a;notifications.value=n}
  }catch(e){if(request===sequence)error.value=(e as Error).message}finally{if(request===sequence)loading.value=false}
 }
 async function acknowledge(id:number){
@@ -36,6 +37,8 @@ function chartPath(key:'capturedPerSecond'|'deliveredPerSecond'){
  }return pieces.join(' ')
 }
 const status=computed(()=>props.t(({OK:'collectionOk',STARTING:'collectionStarting',UNAVAILABLE:'collectionUnavailable',CAPACITY_REACHED:'collectionCapacity',DISK_GUARD:'collectionDiskGuard'} as Record<string,string>)[history.value?.collectionStatus||'STARTING']||'collectionUnavailable'))
+const deliveryStatus=(status:string)=>props.t(({SENT:'notificationSent',PENDING:'notificationPending',SENDING:'notificationSending',FAILED:'notificationFailed',CANCELLED:'notificationCancelled',DISABLED:'notificationDisabled',OK:'notificationReady',IDLE:'collectionStarting',UNAVAILABLE:'collectionUnavailable'} as Record<string,string>)[status]||status)
+const channelName=(channel:string)=>props.t(channel==='EMAIL'?'notificationEmail':'notificationWebhook')
 const taskName=(id:string)=>props.tasks.find(t=>t.id===id)?.name||id
 </script>
 <template>
@@ -55,6 +58,18 @@ const taskName=(id:string)=>props.tasks.find(t=>t.id===id)?.name||id
  <div v-if="!alerts?.items.length" class="quiet-empty"><Icon name="shield" :size="27"/><p>{{ t('alertsEmpty') }}</p></div>
  <div v-else class="table-scroll operations-alerts"><table><thead><tr><th>{{ t('task') }}</th><th>{{ t('alertCode') }}</th><th>{{ t('alertFirstSeen') }}</th><th>{{ t('alertLastSeen') }}</th><th>{{ t('state') }}</th><th>{{ t('actions') }}</th></tr></thead><tbody><tr v-for="a in alerts.items" :key="a.id"><td><button v-if="tasks.some(task=>task.id===a.taskId)" class="text-button" @click="emit('openTask',a.taskId)">{{ taskName(a.taskId) }}</button><span v-else>{{ a.taskId }}</span></td><td><strong>{{ t(a.condition==='TASK_BLOCKED'?'alertBlocked':'alertRetrying') }}</strong><small class="table-caption mono">{{ a.code }}</small></td><td>{{ date(a.openedAt) }}</td><td>{{ date(a.lastSeenAt) }}</td><td><span class="badge" :class="a.closedAt?'neutral':a.condition==='TASK_BLOCKED'?'danger':'warning'">{{ t(a.closedAt?'alertClosed':'alertOpen') }}</span><small v-if="a.acknowledgedAt" class="table-caption">{{ t('alertAcknowledged') }} · {{ date(a.acknowledgedAt) }}</small></td><td><button v-if="!a.acknowledgedAt" class="button secondary small" :disabled="acking!=null" @click="acknowledge(a.id)">{{ t('ackAlert') }}</button><span v-else class="muted">—</span></td></tr></tbody></table></div>
  <p v-if="alerts&&alerts.total>alerts.items.length" class="monitor-note">{{ t('alertTruncated',{shown:alerts.items.length,total:alerts.total}) }}</p>
+ </section>
+ <section class="panel notification-panel">
+  <div class="panel-header"><h2><Icon name="bell" :size="19"/>{{ t('notificationTitle') }}</h2><span v-if="notifications" class="badge" :class="notifications.workerStatus==='OK'?'success':notifications.workerStatus==='UNAVAILABLE'?'warning':'neutral'">{{ deliveryStatus(notifications.workerStatus) }}</span></div>
+  <p class="panel-description">{{ t('notificationHint') }}</p>
+  <div class="notification-summary" v-if="notifications">
+   <div><small>{{ t('notificationChannels') }}</small><strong>{{ notifications.channels.map(channelName).join(' · ')||t('notificationDisabled') }}</strong></div>
+   <div><small>{{ t('notificationPending') }}</small><strong>{{ (notifications.counts.PENDING||0)+(notifications.counts.SENDING||0) }}</strong></div>
+   <div><small>{{ t('notificationSent') }}</small><strong>{{ notifications.counts.SENT||0 }}</strong></div>
+   <div><small>{{ t('notificationFailed') }}</small><strong>{{ notifications.counts.FAILED||0 }}</strong></div>
+  </div>
+  <div v-if="notifications?.recent.length" class="table-scroll notification-table"><table><thead><tr><th>{{ t('task') }}</th><th>{{ t('notificationChannels') }}</th><th>{{ t('alertCode') }}</th><th>{{ t('state') }}</th><th>{{ t('notificationAttempts') }}</th><th>{{ t('timestamp') }}</th></tr></thead><tbody><tr v-for="n in notifications.recent" :key="n.id"><td>{{ taskName(n.taskId) }}</td><td>{{ channelName(n.channel) }}</td><td class="mono">{{ n.code }}</td><td><span class="badge" :class="n.status==='SENT'?'success':n.status==='FAILED'?'danger':n.status==='PENDING'||n.status==='SENDING'?'warning':'neutral'">{{ deliveryStatus(n.status) }}</span><small v-if="n.error" class="table-caption mono">{{ n.error }}</small></td><td>{{ n.attempts }}</td><td>{{ date(n.updatedAt) }}</td></tr></tbody></table></div>
+  <div v-else class="quiet-empty"><Icon name="bell" :size="24"/><p>{{ t('notificationEmpty') }}</p></div>
  </section>
 </div>
 </template>

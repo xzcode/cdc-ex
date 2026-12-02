@@ -44,7 +44,9 @@ async function discoverAll(){await run(async()=>{
     return names
   }
   try{
-    const [a,b]=await Promise.all([collect(draft.source,draft.query),collect(draft.sink,'')])
+    const a=await collect(draft.source,draft.query)
+    if(stopScan.value)return
+    const b=await collect(draft.sink,'')
     if(stopScan.value)return
     sourceNames.value=a;sinkNames.value=b;partial.value=false
     const targets=new Set(b),existing=new Map(rows.value.map(row=>[row.source,row]))

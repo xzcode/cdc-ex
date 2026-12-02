@@ -269,6 +269,8 @@ try {
   await page.getByLabel('Task scope',{exact:true}).selectOption(batchPrefix+'-1')
   await expect(page.getByRole('heading',{name:/Task alerts/})).toBeVisible()
   await page.getByLabel('Open alerts only',{exact:true}).uncheck()
+  await expect(page.getByRole('heading',{name:'External alert delivery',exact:true})).toBeVisible()
+  await expect(page.locator('.notification-summary')).toContainText('Disabled')
   await capture('operations.png')
   await page.getByRole('navigation').getByRole('button',{name:/^Sync tasks/}).click()
   await page.getByLabel('Task group',{exact:true}).selectOption('')

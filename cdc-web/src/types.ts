@@ -23,3 +23,6 @@ export type MonitorPoint = {at:number;capturedPerSecond:number|null;deliveredPer
 export type MonitorHistory = {from:number;to:number;bucketMillis:number;intervalSeconds:number;retentionDays:number;collectionStatus:string;points:MonitorPoint[]}
 export type OperationalAlert = {id:number;taskId:string;condition:string;code:string;openedAt:number;lastSeenAt:number;acknowledgedAt:number|null;closedAt:number|null}
 export type OperationalAlerts = {total:number;items:OperationalAlert[]}
+
+export type NotificationDelivery = {id:number;eventId:string;alertId:number;channel:string;taskId:string;condition:string;code:string;openedAt:number;status:string;attempts:number;updatedAt:number;error:string|null}
+export type NotificationStatus = {channels:string[];counts:Record<string,number>;recent:NotificationDelivery[];workerStatus:string}
