@@ -10,6 +10,14 @@ import java.util.stream.Collectors;
 public final class PostgresProvider implements ConnectorProvider {
     @Override public String type(){return "POSTGRESQL";}
     @Override public Map<String,Object> capabilities(){return Map.of("sourceModes",List.of("initial","no_data"),"sinkModes",List.of("upsert"),"nativeCdc",true,"keyRequired",true,"snapshot",true,"types",List.of("signed integers","fixed numeric","boolean","text","date/time/timestamp","uuid","json/jsonb","bytea"),"limits",List.of("one permanent table per task","replica identity FULL","pre-created slot/publication","no automatic DDL","no arrays/domains/floats"));}
+    @Override public List<String> resources(Endpoint endpoint,String query,int limit)throws Exception{
+        var options=new LinkedHashMap<>(endpoint.options());options.put("table","cdc_ex_discovery");var cfg=new PostgresConfig(new Endpoint(endpoint.type(),options));
+        List<String> result=new ArrayList<>();
+        try(Connection c=cfg.connect();var s=c.prepareStatement("SELECT table_name FROM information_schema.tables WHERE table_schema=? AND table_type='BASE TABLE' AND strpos(table_name::text,?)>0 AND table_name ~ '^[A-Za-z_][A-Za-z0-9_]{0,62}$' ORDER BY table_name LIMIT ?")){
+            s.setString(1,cfg.schema());s.setString(2,query);s.setInt(3,limit);
+            try(var r=s.executeQuery()){while(r.next())result.add(r.getString(1));}
+        }return result;
+    }
     @Override public Inspection inspect(Endpoint endpoint,Role role) throws Exception {
         PostgresConfig cfg=new PostgresConfig(endpoint);
         try(Connection c=cfg.connect()) {

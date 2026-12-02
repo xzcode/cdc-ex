@@ -18,6 +18,12 @@ public final class ClickHouseProvider implements ConnectorProvider {
     @Override public Map<String,Object> capabilities(){return Map.of("sourceModes",List.of("snapshot","cursor","changelog"),
         "sinkModes",List.of("history","current_state"),"nativeCdc",false,"requiresKey",true,
         "currentStateQuery","FINAL with is_deleted=0","envelopeSink",true);}
+    @Override public List<String> resources(Endpoint endpoint,String query,int limit)throws Exception{
+        quote(endpoint.require("database"));
+        try(var http=new ClickHouseHttp(endpoint)){
+            return http.query("SELECT name FROM system.tables WHERE database={db:String} AND ({query:String}='' OR position(name,{query:String})>0) AND match(name,'^[A-Za-z_][A-Za-z0-9_]{0,62}$') AND engine IN ('MergeTree','ReplacingMergeTree') ORDER BY name LIMIT {limit:UInt32}",Map.of("db",endpoint.require("database"),"query",query,"limit",Integer.toString(limit))).stream().map(row->row.get("name").toString()).toList();
+        }
+    }
     static String quote(String value) {
         if(value==null||!value.matches("[A-Za-z_][A-Za-z0-9_]{0,62}"))throw new IllegalArgumentException("Unsupported ClickHouse identifier");
         return "`"+value+"`";

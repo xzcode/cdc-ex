@@ -26,6 +26,14 @@ public class MysqlProvider implements ConnectorProvider {
         long id=Long.parseLong(e.require("replicationServerId"));
         if(id<1||id>4294967295L)throw new IllegalArgumentException("Invalid replicationServerId");return id;
     }
+    @Override public List<String> resources(Endpoint endpoint,String query,int limit)throws Exception{
+        var options=new LinkedHashMap<>(endpoint.options());options.put("table","cdc_ex_discovery");
+        var e=sql(new Endpoint(endpoint.type(),options));List<String> result=new ArrayList<>();
+        try(Connection c=MysqlSchema.connect(e);PreparedStatement s=c.prepareStatement("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=? AND TABLE_TYPE='BASE TABLE' AND ENGINE='InnoDB' AND LOCATE(?,TABLE_NAME)>0 AND TABLE_NAME REGEXP '^[A-Za-z0-9_]{1,64}$' ORDER BY TABLE_NAME LIMIT ?")){
+            s.setString(1,e.database());s.setString(2,query);s.setInt(3,limit);
+            try(ResultSet r=s.executeQuery()){while(r.next())result.add(r.getString(1));}
+        }return result;
+    }
     @Override public Inspection inspect(Endpoint endpoint,Role role) throws Exception {
         var e=sql(endpoint);
         try(Connection c=MysqlSchema.connect(e)){
