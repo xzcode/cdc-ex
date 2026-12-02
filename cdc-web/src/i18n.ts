@@ -1,6 +1,16 @@
 import type { Locale } from './types'
 
 const en = {
+  discoverAll: "Discover full namespace",
+  catalogProgress: "Discovered {n} resources…",
+  cancelScan: "Cancel discovery",
+  fullDiscoveryHint: "Full discovery reads all pages of the source's configured database/schema and all destination names. Review the resulting pairs; the catalog is not a transactional snapshot.",
+  catalogMatched: "{n} mapped · {missing} without target",
+  selectMatched: "Select matched pairs",
+  batchDuplicateTarget: "Two selected rows use the same destination resource.",
+  batchDuplicateClient: "Selected rows must use distinct replication identities.",
+  batchProgress: "Submitted {n} of {total} tasks",
+  batchRetryHint: "Submission stopped at the first failed or unconfirmed page. Earlier tasks remain saved. Retry the same IDs and definitions to continue.",
   cleanupRestartRequired: 'Native worker cleanup failed. Restart the service and explicitly review recovery before starting this task again.',
   operations: "Operations",
   operationsTitle: "Operations center",
@@ -206,6 +216,16 @@ const en = {
 
 type Messages = typeof en
 const zh: Messages = {
+  discoverAll: "发现全库资源",
+  catalogProgress: "已发现 {n} 个资源…",
+  cancelScan: "取消发现",
+  fullDiscoveryHint: "全库发现读取当前连接指定数据库或 schema 的所有分页，以及目标端资源名称。请核对对应关系；资源列表并非事务快照。",
+  catalogMatched: "已匹配 {n} 项 · 未指定目标 {missing} 项",
+  selectMatched: "勾选已匹配项",
+  batchDuplicateTarget: "存在重复的目标资源。",
+  batchDuplicateClient: "选中任务必须使用不同的源端复制标识。",
+  batchProgress: "已提交 {total} 项中的 {n} 项",
+  batchRetryHint: "遇到失败或结果未确认的批次即停止，之前创建的任务保留。使用相同 ID 和配置可继续提交。",
   cleanupRestartRequired: '原生捕获工作线程清理失败。请重启服务并检查恢复状态后，再手动启动该任务。',
   operations: "运维中心",
   operationsTitle: "运维中心",

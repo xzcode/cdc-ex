@@ -46,6 +46,19 @@ public final class ControlApi {
         List<String> resources=registry.get(endpoint.type()).resources(endpoint,query,limit+1);
         return Map.of("resources",resources.stream().limit(limit).toList(),"truncated",resources.size()>limit);
     }
+    @GetMapping("/connections/{id}/resources/page") public Object resourcePage(@PathVariable("id") String id,
+            @RequestParam(name="query",defaultValue="") String query,@RequestParam(name="after",defaultValue="") String after,
+            @RequestParam(name="limit",defaultValue="500") int limit)throws Exception{
+        if(limit<1||limit>2000||query.length()>249||!after.matches("[A-Za-z0-9_.-]{0,249}"))throw new IllegalArgumentException("Invalid discovery cursor");
+        Endpoint endpoint=tasks.connection(id);
+        List<String> names=registry.get(endpoint.type()).resourcePage(endpoint,query,after,limit+1);
+        String previous=after;
+        for(String name:names){if(name.compareTo(previous)<=0)throw new IllegalStateException("Invalid catalog ordering");previous=name;}
+        List<String> page=names.stream().limit(limit).toList();
+        Map<String,Object> result=new LinkedHashMap<>();
+        result.put("resources",page);result.put("nextAfter",names.size()>limit?page.getLast():null);
+        return result;
+    }
     @GetMapping("/tasks") public Object tasks()throws Exception{return tasks.views();}
     @GetMapping("/tasks/{id}") public Object task(@PathVariable("id") String id)throws Exception{return tasks.view(store.get("task",id));}
     @PostMapping("/tasks") @ResponseStatus(HttpStatus.CREATED) public Object task(@RequestBody TaskDefinition definition)throws Exception{

@@ -28,6 +28,10 @@ public interface ConnectorProvider {
     SinkConnector openSink(Endpoint endpoint, SinkContext context) throws Exception;
     /** Read-only namespace discovery. Results are candidates, not preflight approval. */
     default List<String> resources(Endpoint endpoint,String query,int limit)throws Exception{
+        return resourcePage(endpoint,query,"",limit);
+    }
+    /** ASCII identifier order, exclusive cursor, bounded result; catalogs can change between calls. */
+    default List<String> resourcePage(Endpoint endpoint,String query,String after,int limit)throws Exception{
         throw new UnsupportedOperationException("Resource discovery is not supported by this connector");
     }
     /** Bounded validation scan. Return at most limit rows; callers ask for limit+1 to detect truncation. */
