@@ -31,3 +31,5 @@ Each manual start begins a new attempt budget (default 3, configurable 1–10). 
 - POST /api/operations/alerts/{id}/ack.
 
 The real MySQL fixture uses an isolated TCP target proxy to interrupt the target without stopping source capture. It verifies actual replay after automatic restart, cancellation, service restart with durable history and explicit recovery review, acknowledgement persistence and schema-fault blocking. Actual browser acceptance exercises the policy form and operations navigation. See CI for execution results.
+
+If native worker cleanup fails, the task reports `STATE_CLOSE_FAILED` and is fenced from both manual and automatic starts for the remainder of that server process. Restart the service, review retained checkpoints and manually start only after recovery checks succeed. This is deliberately conservative; a network error combined with uncertain cleanup is not automatically retried.

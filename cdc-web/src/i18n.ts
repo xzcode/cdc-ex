@@ -1,6 +1,7 @@
 import type { Locale } from './types'
 
 const en = {
+  cleanupRestartRequired: 'Native worker cleanup failed. Restart the service and explicitly review recovery before starting this task again.',
   operations: "Operations",
   operationsTitle: "Operations center",
   operationsSub: "Historical telemetry and durable task alerts, independent of browser sessions.",
@@ -205,6 +206,7 @@ const en = {
 
 type Messages = typeof en
 const zh: Messages = {
+  cleanupRestartRequired: '原生捕获工作线程清理失败。请重启服务并检查恢复状态后，再手动启动该任务。',
   operations: "运维中心",
   operationsTitle: "运维中心",
   operationsSub: "查看服务端持久化监控历史及任务告警，无需保持浏览器在线。",

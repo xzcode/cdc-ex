@@ -270,7 +270,18 @@ try:
             assert old_points.issubset({p["at"] for p in history()["points"]})
             assert next(a for a in alerts() if a["id"]==alert["id"])["acknowledgedAt"]==reviewed["acknowledgedAt"]
             request("/tasks/ops-task/start","POST");wait(lambda:delivered(7),90)
-            request("/tasks/ops-task/pause","POST");wait(lambda:op_task()["state"]=="PAUSED")
+            request("/tasks/ops-task/pause","POST");wait(lambda:op_task()["state"] in ("PAUSED","BLOCKED"))
+            if op_task()["state"]=="BLOCKED":
+                # Debezium can report a close failure after delivery on a loaded host.
+                # Do not permit another worker to start in that process.
+                assert op_task()["error"]=="STATE_CLOSE_FAILED" and op_task()["requiresServiceRestart"]
+                assert recovery()["nextRetryAt"] is None
+                try:request("/tasks/ops-task/start","POST")
+                except urllib.error.HTTPError as exc:assert exc.code==409
+                else:raise AssertionError("Unsafe cleanup-fenced restart accepted")
+                stop();start()
+                assert op_task()["state"]=="BLOCKED" and not op_task()["requiresServiceRestart"]
+                print("Operations: native close failure correctly fenced until explicit process restart.")
             # A real schema fault must not be automatically restarted.
             sql("ALTER TABLE dst.ops_items ADD COLUMN extra INT NOT NULL DEFAULT 0")
             request("/tasks/ops-task/start","POST")

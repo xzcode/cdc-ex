@@ -20,6 +20,7 @@ public final class TaskManager implements AutoCloseable {
     public record RecoveryStatus(OperationsStore.Policy policy,int attemptsUsed,Long nextRetryAt){}
     // Pending automatic starts are intentionally session-local: restart requires explicit operator review.
     private final Map<String,Attempt> attempts=new ConcurrentHashMap<>();
+    private final Set<String> cleanupFences=ConcurrentHashMap.newKeySet();
     public TaskManager(ControlRepository store,ConnectorRegistry registry,Path directory,OperationsStore operations)throws Exception{
         this.store=store;this.registry=registry;this.directory=directory;this.operations=operations;store.recoverInterrupted();
         maintenance.scheduleWithFixedDelay(this::sampleOperations,1,operations.interval(),TimeUnit.SECONDS);
@@ -252,6 +253,7 @@ public final class TaskManager implements AutoCloseable {
     public synchronized void start(String id)throws Exception{startInternal(id,false);}
     private void startInternal(String id,boolean automatic)throws Exception{
         if(closing.get()||active.containsKey(id))throw new IllegalStateException("Task is already running or server is stopping");
+        if(cleanupFences.contains(id))throw new IllegalStateException("Previous task cleanup failed; restart service and review recovery state");
         if(!automatic)attempts.remove(id);
         Worker worker=new Worker(id,specification(id));completed.remove(id);active.put(id,worker);
         try{store.state(id,"STARTING",null);store.audit(automatic?"AUTO_RETRY_TASK":"START_TASK",id,"REQUESTED");executor.submit(worker);}
@@ -259,7 +261,7 @@ public final class TaskManager implements AutoCloseable {
     }
     public synchronized void stop(String id,boolean pause)throws Exception{
         store.get("task",id);cancelPending(id);Worker worker=active.get(id);
-        if(worker==null){String state=pause?"PAUSED":"STOPPED";store.state(id,state,null);try{operations.terminal(id,state,null);}catch(Exception ignored){}return;}
+        if(worker==null){if(cleanupFences.contains(id))throw new IllegalStateException("Previous task cleanup failed; restart service and review recovery state");String state=pause?"PAUSED":"STOPPED";store.state(id,state,null);try{operations.terminal(id,state,null);}catch(Exception ignored){}return;}
         worker.pause=pause;worker.stopping.set(true);if(worker.runner!=null)worker.runner.runtime().requestStop();
         store.state(id,pause?"PAUSING":"STOPPING",null);store.audit(pause?"PAUSE_TASK":"STOP_TASK",id,"REQUESTED");
     }
@@ -283,7 +285,7 @@ public final class TaskManager implements AutoCloseable {
                 }catch(Exception ignored){} // An unavailable journal is unknown, not zero.
             }
         }
-        view.put("health",health);Attempt a=attempts.get(d.id());view.put("nextRetryAt",a==null||a.nextAt()==0?null:a.nextAt());return view;
+        view.put("health",health);view.put("requiresServiceRestart",cleanupFences.contains(d.id()));Attempt a=attempts.get(d.id());view.put("nextRetryAt",a==null||a.nextAt()==0?null:a.nextAt());return view;
     }
     public List<Map<String,Object>> views()throws Exception{
         Map<String,Endpoint> endpoints=new HashMap<>();
@@ -360,11 +362,18 @@ public final class TaskManager implements AutoCloseable {
                 System.err.println("Task "+id+" blocked ["+failure.code()+"] at "+failure.location());
             }
             finally{
-                if(runner!=null){try{completed.put(id,runner.runtime().health());}catch(Exception ignored){}try{runner.close();}catch(Exception e){state="BLOCKED";error="STATE_CLOSE_FAILED";retryable=false;}}
+                boolean cleanupFailed=false;
+                if(runner!=null){
+                    try{completed.put(id,runner.runtime().health());}catch(Exception ignored){}
+                    cleanupFailed=!runner.runtime().shutdownComplete();
+                    try{runner.close();}catch(Exception e){cleanupFailed=true;}
+                    if(cleanupFailed){state="BLOCKED";error="STATE_CLOSE_FAILED";retryable=false;}
+                }
                 // Stop/start and the terminal state transition share the manager lock.
                 // A late pause must not overwrite the completed worker with PAUSING.
                 synchronized(TaskManager.this){
                     String terminal=stopping.get()&&error==null?(pause?"PAUSED":"STOPPED"):state;
+                    if(cleanupFailed)cleanupFences.add(id);
                     boolean persisted=false;
                     try{store.state(id,terminal,error);persisted=true;store.audit("TASK_FINISHED",id,error==null?terminal:error);}catch(Exception ignored){}
                     finally{active.remove(id,this);}
