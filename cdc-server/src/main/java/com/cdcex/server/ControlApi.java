@@ -17,6 +17,7 @@ public final class ControlApi {
     public record BatchCreateInput(List<TaskDefinition> tasks){}
     public record BulkInput(List<String> ids,String action,String group){}
     public record ComparisonInput(boolean sourceQuiescent,int maxRows){}
+    public record StructureApplyInput(String revision,boolean confirm){}
     public record LimitsInput(long journalBytes,long journalEvents,int batchSize,int maxFailures){}
     @GetMapping("/health") public Map<String,String> health(){return Map.of("status","UP","product","EX CDC");}
     @GetMapping("/connectors") public Object connectors(){return registry.capabilities();}
@@ -81,6 +82,8 @@ public final class ControlApi {
     @PostMapping("/tasks/{id}/stop") @ResponseStatus(HttpStatus.ACCEPTED) public Object stop(@PathVariable("id") String id)throws Exception{tasks.stop(id,false);return Map.of("state","STOPPING");}
     @PostMapping("/tasks/{id}/compare") public Object compare(@PathVariable("id") String id,@RequestBody ComparisonInput input)throws Exception{return tasks.compare(id,input.sourceQuiescent(),input.maxRows()==0?10000:input.maxRows());}
     @PutMapping("/tasks/{id}/limits") public Object limits(@PathVariable("id") String id,@RequestBody LimitsInput input)throws Exception{tasks.limits(id,input.journalBytes(),input.journalEvents(),input.batchSize(),input.maxFailures());return task(id);}
+    @GetMapping("/tasks/{id}/structure") public Object structure(@PathVariable("id") String id)throws Exception{return tasks.structure(id);}
+    @PostMapping("/tasks/{id}/structure/create") public Object createTarget(@PathVariable("id") String id,@RequestBody StructureApplyInput input)throws Exception{return tasks.createTarget(id,input.revision(),input.confirm());}
     @GetMapping("/tasks/{id}/ddl") public Object ddl(@PathVariable("id") String id)throws Exception{
         var spec=tasks.specification(id);var inspection=registry.get(spec.source().type()).inspect(spec.source(),ConnectorProvider.Role.SOURCE);
         return DdlPreview.preview(spec,inspection);

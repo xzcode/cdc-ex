@@ -94,8 +94,9 @@ public final class TaskManager implements AutoCloseable {
     private static BatchResult failure(String id,Exception e){
         return new BatchResult(id,"FAILED",e instanceof NoSuchElementException?"NOT_FOUND":e instanceof IllegalArgumentException?"INVALID_CONFIGURATION":e instanceof IllegalStateException?"CONFLICT":Failure.describe(e).code());
     }
-    private TaskSpec checkDefinition(TaskDefinition d)throws Exception{
-        TaskSpec spec=d.resolve(connection(d.sourceConnectionId()),connection(d.sinkConnectionId()));
+    private TaskSpec checkDefinition(TaskDefinition d)throws Exception{return checkDefinition(d,connection(d.sourceConnectionId()),connection(d.sinkConnectionId()));}
+    private TaskSpec checkDefinition(TaskDefinition d,Endpoint source,Endpoint sink)throws Exception{
+        TaskSpec spec=d.resolve(source,sink);
         if(d.sourceConnectionId().equals(d.sinkConnectionId())&&spec.source().equals(spec.sink()))throw new IllegalArgumentException("Source and destination must differ");
         var capabilities=registry.get(spec.source().type()).capabilities().get("sourceModes");
         if(!(capabilities instanceof List<?> modes)||!modes.contains(spec.snapshotMode()))throw new IllegalArgumentException("Unsupported capture mode");
@@ -168,10 +169,13 @@ public final class TaskManager implements AutoCloseable {
         if(definitions==null||definitions.isEmpty())throw new IllegalArgumentException("Choose tasks to create");
         Set<String> ids=new HashSet<>(),destinations=new HashSet<>(),clients=new HashSet<>();
         Map<String,TaskDefinition> existing=new HashMap<>();
+        Map<String,Endpoint> connections=new HashMap<>();
         for(var row:store.list("task"))existing.put(row.id(),CdcApplication.JSON.readValue(row.json(),TaskDefinition.class));
         for(var d:definitions){
             if(d==null||!ids.add(d.id()))throw new IllegalArgumentException("Duplicate task identifier in batch");
-            TaskSpec spec=checkDefinition(d);
+            if(!connections.containsKey(d.sourceConnectionId()))connections.put(d.sourceConnectionId(),connection(d.sourceConnectionId()));
+            if(!connections.containsKey(d.sinkConnectionId()))connections.put(d.sinkConnectionId(),connection(d.sinkConnectionId()));
+            TaskSpec spec=checkDefinition(d,connections.get(d.sourceConnectionId()),connections.get(d.sinkConnectionId()));
             if(existing.containsKey(d.id())&&!existing.get(d.id()).equals(d))throw new IllegalStateException("Task ID already belongs to another definition");
             if(!existing.containsKey(d.id())&&Files.exists(taskDirectory(d.id()),LinkOption.NOFOLLOW_LINKS))throw new IllegalStateException("Task recovery directory already exists");
             String dest=d.sinkConnectionId()+":"+TaskDefinition.resource(spec.sink());
@@ -291,6 +295,39 @@ public final class TaskManager implements AutoCloseable {
         Map<String,Endpoint> endpoints=new HashMap<>();
         for(var c:store.list("connection"))endpoints.put(c.id(),CdcApplication.JSON.readValue(c.json(),Endpoint.class));
         List<Map<String,Object>> result=new ArrayList<>();for(var r:store.list("task"))result.add(view(r,endpoints));return result;
+    }
+    private boolean targetCreationAllowed(ControlStore.Record record,TaskDefinition definition)throws Exception{
+        if(active.containsKey(record.id())||cleanupFences.contains(record.id())||record.sinkIdentity()!=null||
+            attempts.getOrDefault(record.id(),new Attempt(0,0)).nextAt()>0||
+            Files.exists(taskDirectory(record.id()),LinkOption.NOFOLLOW_LINKS))return false;
+        try{connectionIdle(definition.sinkConnectionId());}catch(IllegalStateException e){return false;}
+        return Set.of("DRAFT","STOPPED","PAUSED","BLOCKED").contains(record.state());
+    }
+    private StructurePlan.Prepared structurePlan(ControlStore.Record record,TaskDefinition definition,TaskSpec spec)throws Exception{
+        if(!SqlStructure.supported(spec.source().type())||!SqlStructure.supported(spec.sink().type())||
+            SqlStructure.mysql(spec.source().type())!=SqlStructure.mysql(spec.sink().type()))throw new IllegalArgumentException("SQL structure preparation is unsupported for this connector pair");
+        // Compare actual catalogs; no sink or capture worker is opened.
+        var source=registry.get(spec.source().type()).sqlStructure(spec.source(),ConnectorProvider.Role.SOURCE);
+        var target=registry.get(spec.sink().type()).sqlStructure(spec.sink(),ConnectorProvider.Role.SINK);
+        return StructurePlan.build(spec,revision(record),source,target,targetCreationAllowed(record,definition));
+    }
+    public synchronized StructurePlan structure(String id)throws Exception{
+        var record=store.get("task",id);var definition=CdcApplication.JSON.readValue(record.json(),TaskDefinition.class);
+        return structurePlan(record,definition,definition.resolve(connection(definition.sourceConnectionId()),connection(definition.sinkConnectionId()))).plan();
+    }
+    public synchronized StructurePlan createTarget(String id,String expectedRevision,boolean confirm)throws Exception{
+        if(!confirm||expectedRevision==null)throw new IllegalArgumentException("Explicit target creation confirmation is required");
+        var record=store.get("task",id);var definition=CdcApplication.JSON.readValue(record.json(),TaskDefinition.class);
+        if(!targetCreationAllowed(record,definition))throw new IllegalStateException("Existing generation or active connection prevents target creation");
+        var spec=definition.resolve(connection(definition.sourceConnectionId()),connection(definition.sinkConnectionId()));
+        var prepared=structurePlan(record,definition,spec);
+        if(!prepared.plan().canCreate()||!prepared.plan().revision().equals(expectedRevision))
+            throw new IllegalStateException("Target schema plan changed; inspect and confirm again");
+        try{
+            registry.get(spec.sink().type()).createSqlTable(spec.sink(),prepared.target(),prepared.plan().desired());
+        }catch(Exception failure){try{store.audit("CREATE_TARGET_TABLE",id,"FAILED_REVIEW_TARGET");}catch(Exception ignored){}throw failure;}
+        store.audit("CREATE_TARGET_TABLE",id,"CREATED");
+        return structurePlan(record,definition,spec).plan();
     }
     public synchronized void limits(String id,long bytes,long events,int batch,int failures)throws Exception{
         if(active.containsKey(id))throw new IllegalStateException("Pause the task before changing resource limits");
