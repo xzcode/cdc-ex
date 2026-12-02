@@ -1,4 +1,4 @@
--- Explicit review template; CDC EX does not execute this SQL.
+-- Explicit review template; EX CDC does not execute this SQL.
 -- analytics must already be an Atomic database. A new task needs an empty table.
 CREATE TABLE analytics.orders_current
 (

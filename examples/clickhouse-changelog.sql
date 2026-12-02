@@ -1,4 +1,4 @@
--- Explicit review template; CDC EX does not execute this SQL.
+-- Explicit review template; EX CDC does not execute this SQL.
 -- application must already be an Atomic database.
 CREATE TABLE application.order_changes
 (

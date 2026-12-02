@@ -20,12 +20,12 @@ USER 10001:10001
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["/app/healthcheck.sh"]
-ENTRYPOINT ["java","-XX:MaxRAMPercentage=70","-Duser.timezone=UTC","-jar","/app/cdc-ex.jar"]
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=70","-Duser.timezone=UTC","-jar","/app/ex-cdc.jar"]
 
 # CI supplies a separate, checksum-verified named context; no second Maven build.
 FROM runtime AS tested
-COPY --chmod=444 --from=tested-artifact cdc-ex.jar /app/cdc-ex.jar
+COPY --chmod=444 --from=tested-artifact ex-cdc.jar /app/ex-cdc.jar
 
 # Default target: keep the normal source-build experience for Docker Compose.
 FROM runtime AS source
-COPY --chmod=444 --from=build /src/cdc-server/target/cdc-server-*.jar /app/cdc-ex.jar
+COPY --chmod=444 --from=build /src/cdc-server/target/cdc-server-*.jar /app/ex-cdc.jar

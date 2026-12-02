@@ -79,7 +79,7 @@ start() {
   CDC_RUN=true CDC_TASK_FILE="$work/$task.json" CDC_DATA_DIR="$work/$task-state" java -jar "$jar" >>"$work/worker.log" 2>&1 & pid=$!
   # Preflight must finish before target unavailability is injected on a resumed task.
   for i in $(seq 1 150); do
-    if tail -n +"$first_line" "$work/worker.log" | grep -Fq "CDC EX task started: clickhouse-$task"; then return; fi
+    if tail -n +"$first_line" "$work/worker.log" | grep -Fq "EX CDC task started: clickhouse-$task"; then return; fi
     if ! kill -0 "$pid" 2>/dev/null; then echo 'ClickHouse worker failed during startup' >&2; return 1; fi
     sleep 0.2
   done

@@ -15,7 +15,7 @@ Use `type=MARIADB` and string options `host`, `port` (default `3306`), `user`, `
 | `REQUIRED` | `trust` | Encrypt without verifying identity |
 | `DISABLED` | `disable` | Isolated development use only |
 
-The source requires InnoDB, `log_bin=ON`, `binlog_format=ROW`, `binlog_row_image=FULL`, `log_bin_compress=OFF` and `binlog_legacy_event_pos=ON`. Supply the read, replication, metadata and snapshot-lock privileges required by [Debezium's MariaDB connector](https://debezium.io/documentation/reference/3.2/connectors/mariadb.html). CDC EX does not modify these settings or grant privileges.
+The source requires InnoDB, `log_bin=ON`, `binlog_format=ROW`, `binlog_row_image=FULL`, `log_bin_compress=OFF` and `binlog_legacy_event_pos=ON`. Supply the read, replication, metadata and snapshot-lock privileges required by [Debezium's MariaDB connector](https://debezium.io/documentation/reference/3.2/connectors/mariadb.html). EX CDC does not modify these settings or grant privileges.
 
 Both endpoints also require `PROCESS` to read `information_schema.INNODB_SYS_TABLES.TABLE_ID`; see the [MariaDB metadata reference](https://mariadb.com/docs/server/reference/system-tables/information-schema/information-schema-tables/information-schema-innodb-tables/information-schema-innodb_sys_tables-table). Identity combines `server_uid`, `server_id` and the InnoDB table ID. `server_uid` is not an immutable restored-database generation identifier. Table replacement is fenced; a physical clone preserving all identities remains outside automatic recovery guarantees.
 
@@ -31,9 +31,9 @@ The capture batch is durable before source acknowledgement; target transactions 
 
 ```bash
 CDC_TEST_SOURCE_TYPE=MARIADB CDC_TEST_TARGET_TYPE=MARIADB \
-  bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.2.jar
+  bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.3.jar
 CDC_TEST_SOURCE_TYPE=MARIADB CDC_TEST_TARGET_TYPE=MYSQL \
-  bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.2.jar
+  bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.3.jar
 ```
 
 All four MySQL/MariaDB directions are separate acceptance cases. The [MySQL-to-MariaDB example](../examples/tasks/mysql-to-mariadb.json) illustrates the current task shape. See [M9 handoff](HANDOFF_M9.md) for executed scenarios; this runbook does not claim an unrun fixture passed.

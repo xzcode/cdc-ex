@@ -25,7 +25,7 @@ python3 - "$jar" "$bom" "$metadata" "$stage" "$version" "$commit" <<'PY'
 import hashlib, io, json, os, pathlib, re, shutil, sys, zipfile
 jar, bom, metadata, folder = map(pathlib.Path, sys.argv[1:5])
 version, commit = sys.argv[5:]
-prefix = f'cdc-ex-{version}'
+prefix = f'ex-cdc-{version}'
 def digest(data): return hashlib.sha256(data).hexdigest()
 def require(condition, message):
     if not condition: raise SystemExit(message)
@@ -67,7 +67,7 @@ with zipfile.ZipFile(jar) as archive:
             'Packaged Maven identity differs from VERSION')
     manifest = archive.read('META-INF/MANIFEST.MF').decode('UTF-8')
     require('Start-Class: com.cdcex.server.CdcApplication' in manifest,
-            'JAR is not the executable CDC EX distribution')
+            'JAR is not the executable EX CDC distribution')
     require('BOOT-INF/classes/static/index.html' in names, 'Packaged management UI is missing')
     assets = [name for name in names if name.startswith('BOOT-INF/classes/static/assets/') and not name.endswith('/')]
     require(any(name.endswith('.js') for name in assets), 'Packaged management UI JavaScript is missing')
@@ -125,17 +125,17 @@ if report:
 print(f'Validated tested JAR, {len(entries)} packaged Maven dependencies and {len(assets)} frontend assets.')
 PY
 
-git archive --format=tar --prefix="cdc-ex-$version/" "$commit" | gzip -n >"$stage/cdc-ex-$version-source.tar.gz"
+git archive --format=tar --prefix="ex-cdc-$version/" "$commit" | gzip -n >"$stage/ex-cdc-$version-source.tar.gz"
 python3 - "$stage" "$version" "$commit" <<'PY'
 import hashlib, pathlib, subprocess, sys, tarfile
 folder, version, commit = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-with tarfile.open(folder / f'cdc-ex-{version}-source.tar.gz', 'r:gz') as archive:
-    expected = {f'cdc-ex-{version}/{name}' for name in ('VERSION', 'pom.xml', 'Dockerfile', 'cdc-web/package-lock.json', 'scripts/package-release.sh', 'docs/RELEASE_NOTES.md')}
+with tarfile.open(folder / f'ex-cdc-{version}-source.tar.gz', 'r:gz') as archive:
+    expected = {f'ex-cdc-{version}/{name}' for name in ('VERSION', 'pom.xml', 'Dockerfile', 'cdc-web/package-lock.json', 'scripts/package-release.sh', 'docs/RELEASE_NOTES.md')}
     if not expected <= set(archive.getnames()): raise SystemExit('Source archive is incomplete')
     tracked = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', '-z', commit]).decode().rstrip('\0').split('\0')
-    if not {f'cdc-ex-{version}/{name}' for name in tracked} <= set(archive.getnames()):
+    if not {f'ex-cdc-{version}/{name}' for name in tracked} <= set(archive.getnames()):
         raise SystemExit('Source archive does not contain every tracked file')
-    if archive.extractfile(f'cdc-ex-{version}/VERSION').read().decode().strip() != version:
+    if archive.extractfile(f'ex-cdc-{version}/VERSION').read().decode().strip() != version:
         raise SystemExit('Source archive version differs from the tested binary')
 lines = [hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name
          for path in sorted(folder.iterdir()) if path.is_file()]

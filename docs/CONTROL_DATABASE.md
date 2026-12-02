@@ -1,6 +1,6 @@
 # Optional management database
 
-CDC EX separates its **control repository** (connections, encrypted task definitions, status, identities, audit) from per-task **delivery journals and native capture checkpoints**. SQLite remains the default management repository; MySQL and MongoDB are optional alternatives. The task journal always uses local SQLite WAL with durable acknowledgements.
+EX CDC separates its **control repository** (connections, encrypted task definitions, status, identities, audit) from per-task **delivery journals and native capture checkpoints**. SQLite remains the default management repository; MySQL and MongoDB are optional alternatives. The task journal always uses local SQLite WAL with durable acknowledgements.
 
 The fixed four-active-task check is removed. There is no replacement task-count limit or license quota. Use real CPU, memory, storage and endpoint capacity to size the node. Container memory and PID budgets are configurable (`CDC_CONTAINER_MEMORY`, `CDC_CONTAINER_PIDS`). Destination exclusivity, replication client ID uniqueness, graph-cycle checks, task locks and per-task journal capacity remain.
 
@@ -37,7 +37,7 @@ Use a dedicated database/account (readWrite for that database). The Mongo contro
 
 New external deployments require a new persistent local directory and an unused dedicated remote repository. A durable `control-store.binding` file contains the chosen backend and random deployment identity. The remote encrypted owner check includes that identity and the deployment key. Another independently initialized directory or a different key is rejected. After initial binding, an absent owner record is an error, not an invitation to initialize a blank store. Do not delete or edit binding files to force recovery.
 
-Existing SQLite instances continue unchanged. Ordinary startup still refuses a backend switch. The post-rc.2 offline migration command below explicitly copies and verifies management data before changing the binding. Distributed locks and HA remain out of scope. Do not copy the same bound directory to another running process or share one remote management database across nodes. Local journals remain authoritative for CDC delivery. If a control database is unavailable, management operations may fail; already-running workers have independent local delivery state. Verify task state after recovery.
+Existing SQLite instances continue unchanged. Ordinary startup still refuses a backend switch. The rc.3 offline migration command below explicitly copies and verifies management data before changing the binding. Distributed locks and HA remain out of scope. Do not copy the same bound directory to another running process or share one remote management database across nodes. Local journals remain authoritative for CDC delivery. If a control database is unavailable, management operations may fail; already-running workers have independent local delivery state. Verify task state after recovery.
 
 Stop tasks and the server before taking coordinated backups of both the external database and the complete local data directory. Preserve the same master key separately. Restore them together to one owner. Encryption protects the connection/task JSON body, not the journal payload or all metadata. Audit retention remains bounded (last 100 exposed, up to 10,000 stored).
 
@@ -45,9 +45,9 @@ This change does not itself establish production-scale concurrency. The rc.1 tag
 
 The integration suite covers a real metadata restart, key/owner checks, pause and resume after a process crash, and resuming a gracefully paused generation without clearing checkpoints. MySQL exercises five simultaneously running tasks to detect any regression of the former count cap; other management backends are tested independently.
 
-## Offline migration (post-rc.2 development)
+## Offline migration (rc.3)
 
-Supports every direction between SQLite, MySQL and MongoDB. The published rc.2 binary does not include this command. Use the new source build or an explicitly published later version. Same-backend relocation is not supported by this command.
+Supports every direction between SQLite, MySQL and MongoDB. The published rc.2 binary does not include this command. Use rc.3 or a validated later source build. Same-backend relocation is not supported by this command.
 
 1. Pause all tasks, wait until they are inactive, and stop the server. Keep source log retention sufficient for the outage.
 2. Back up the current control repository, full local data directory and master key together. Create an unused dedicated target database/account when targeting MySQL/MongoDB; never reuse a previous migration destination.
@@ -66,7 +66,7 @@ export CDC_MIGRATE_MYSQL_DATABASE=cdc_ex_control_new
 export CDC_MIGRATE_MYSQL_USER=cdc_ex
 # supply CDC_MIGRATE_MYSQL_PASSWORD securely
 export CDC_MIGRATE_MYSQL_SSL_MODE=VERIFY_IDENTITY
-java -jar cdc-ex.jar
+java -jar ex-cdc.jar
 ```
 
 The destination options are the ordinary control variables with `CDC_CONTROL_` replaced by `CDC_MIGRATE_`, including explicit TLS opt-in if needed. For MongoDB set `CDC_MIGRATE_DB_TYPE=MONGODB`, `CDC_MIGRATE_MONGO_URI`, `CDC_MIGRATE_MONGO_DATABASE`, and optionally `CDC_MIGRATE_MONGO_TLS`. For SQLite set `CDC_MIGRATE_DB_TYPE=SQLITE`; a new `control-<uuid>.db` is created instead of overwriting any earlier local database.

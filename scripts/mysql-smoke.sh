@@ -51,10 +51,10 @@ export CDC_TARGET_TYPE="$tt" CDC_TARGET_HOST=127.0.0.1 CDC_TARGET_PORT="$target_
 CDC_PREFLIGHT_ONLY=true java -jar "$jar"
 start() {
   local previous=0
-  if [[ -f "$work/runner.log" ]]; then previous=$(grep -c 'CDC EX task started:' "$work/runner.log" || true); fi
+  if [[ -f "$work/runner.log" ]]; then previous=$(grep -c 'EX CDC task started:' "$work/runner.log" || true); fi
   java -jar "$jar" >>"$work/runner.log" 2>&1 & pid=$!
   for _ in $(seq 1 120); do
-    if (( $(grep -c 'CDC EX task started:' "$work/runner.log" || true) > previous )); then return; fi
+    if (( $(grep -c 'EX CDC task started:' "$work/runner.log" || true) > previous )); then return; fi
     kill -0 "$pid" 2>/dev/null || { echo 'Runner failed during preflight' >&2; return 1; }
     sleep 0.25
   done

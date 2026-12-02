@@ -1,6 +1,6 @@
 # Security and deployment boundaries
 
-CDC EX is a single-node service for an administrator who is authorized to read the configured sources and write the configured destinations. The API can start data replication. Protect access to it with the same care as database administration access.
+EX CDC is a single-node service for an administrator who is authorized to read the configured sources and write the configured destinations. The API can start data replication. Protect access to it with the same care as database administration access.
 
 ## Server configuration
 
@@ -63,7 +63,7 @@ Task pause and stop are asynchronous. Wait for PAUSED or STOPPED before editing 
 Run the actual packaged application with:
 
 ```bash
-bash scripts/security-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.2.jar
+bash scripts/security-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.3.jar
 
 # Also exercise a real MySQL task through the authenticated control API:
 CDC_TEST_SECURITY_DATABASE=true bash scripts/security-smoke.sh

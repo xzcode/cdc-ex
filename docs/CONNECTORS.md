@@ -21,7 +21,7 @@ The Java interfaces are in `cdc-core`; providers are registered by the server's 
 | MongoDB | replica set, exact pre/post-images, readable history and snapshot boundary | replica-set ID + collection UUID + native resume token |
 | PostgreSQL | logical WAL, UTF-8, FULL replica identity, operator-created exclusive pgoutput slot/publication | system identifier + database/table identity + slot boundary + native LSN state |
 | ClickHouse | Atomic database/table UUID; allowed local table/types; mode-specific guarantees | table UUID/schema + snapshot status or exact cursor/changelog position |
-| Kafka | explicit topic, task-exclusive group, CDC EX envelopes, required metadata/read/group permissions | cluster/topic IDs + next offset per partition |
+| Kafka | explicit topic, task-exclusive group, EX CDC envelopes, required metadata/read/group permissions | cluster/topic IDs + next offset per partition |
 
 The provider revalidates relevant schema and resource identity at delivery or capture boundaries. This detects supported local resource changes; it is not a general cross-cluster failover protocol. Lost retention does not cause a silent resnapshot or latest-offset reset.
 
@@ -33,7 +33,7 @@ MongoDB replaces the mapped document by `_id`, with majority writes and BSON rec
 
 ClickHouse targets accept the documented envelope schemas. History retains event IDs and may contain replay duplicates. Current-state mode requires exclusive ownership, an empty new target generation and `ReplacingMergeTree(version,is_deleted)` with `ORDER BY entity_key`, no partition expression and required fsync settings. Logical reads use `FINAL` and exclude tombstones.
 
-Kafka publishes keyed CDC EX envelopes with `acks=all`, idempotent producer configuration and one in-flight request per connection. Process-level replay can still duplicate messages. Topic identity and destination partition count are pinned. TLS and supported SASL mechanisms are configured through a fixed option allowlist, not arbitrary JAAS text.
+Kafka publishes keyed EX CDC envelopes with `acks=all`, idempotent producer configuration and one in-flight request per connection. Process-level replay can still duplicate messages. Topic identity and destination partition count are pinned. TLS and supported SASL mechanisms are configured through a fixed option allowlist, not arbitrary JAAS text.
 
 ## Adding a connector
 

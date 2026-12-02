@@ -103,7 +103,7 @@ ENGINE = MergeTree
 ORDER BY sequence;
 ```
 
-The producer owns the correctness of this log. Sequence values must be unique, contiguous, immutable and visible in commit order; records and tombstones must remain available until the task has persisted its cursor. Valid operations are `SNAPSHOT`, `INSERT`, `UPDATE`, and `DELETE`. Keys must be non-null; state writes require a full post-image; updates require a prior image. JSON objects, precision and missing/null distinctions use the CDC EX event contract.
+The producer owns the correctness of this log. Sequence values must be unique, contiguous, immutable and visible in commit order; records and tombstones must remain available until the task has persisted its cursor. Valid operations are `SNAPSHOT`, `INSERT`, `UPDATE`, and `DELETE`. Keys must be non-null; state writes require a full post-image; updates require a prior image. JSON objects, precision and missing/null distinctions use the EX CDC event contract.
 
 A sequence gap, invalid operation, malformed JSON, missing image, changed schema or changed table UUID blocks capture without advancing the cursor. If a gap is a temporarily delayed record, restoring the missing retained record permits a deliberate retry. If retention has permanently removed it, the operator must reconcile a new generation; no automatic jump to the latest position is offered.
 

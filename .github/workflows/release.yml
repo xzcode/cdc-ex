@@ -15,7 +15,7 @@ defaults:
 jobs:
   release:
     if: >-
-      github.repository == 'xzcode/cdc-ex' &&
+      github.repository == 'xzcode/ex-cdc' &&
       github.event.repository.fork == false &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
@@ -101,7 +101,7 @@ jobs:
           CDC_RELEASE_SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
           CDC_BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
           CDC_ACCEPTANCE_REPORT: target/acceptance/acceptance-results.json
-        run: bash scripts/package-release.sh target/tested/cdc-ex.jar dist/release target/tested/bom.json target/tested/build.json
+        run: bash scripts/package-release.sh target/tested/ex-cdc.jar dist/release target/tested/bom.json target/tested/build.json
       - name: Preserve release artifacts for inspection
         if: steps.candidate.outputs.publish == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -124,5 +124,5 @@ jobs:
           cp docs/RELEASE_NOTES.md "$RUNNER_TEMP/release-notes.md"
           printf '\nValidated commit: `%s`\n\nV1 CI evidence: %s\n' "$TESTED_SHA" "$TESTED_RUN_URL" >> "$RUNNER_TEMP/release-notes.md"
           gh release create "$RELEASE_TAG" dist/release/* --repo "$GH_REPO" --target "$TESTED_SHA" \
-            --title "CDC EX $CURRENT_VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --latest=false
+            --title "EX CDC $CURRENT_VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --latest=false
           gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

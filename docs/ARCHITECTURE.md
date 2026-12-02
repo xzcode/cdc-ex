@@ -1,6 +1,6 @@
 # Architecture and durability
 
-CDC EX is a single-node Java 21 application with a bounded SQLite event journal, optional authenticated management API and a Vue 3 / TypeScript UI. MySQL, MariaDB and PostgreSQL sources embed Debezium; MongoDB uses the native synchronous driver and Change Streams. ClickHouse uses a restricted HTTP client for limited source modes and envelope sinks. Kafka is an optional Java-client endpoint, not a required transport for direct database tasks.
+EX CDC is a single-node Java 21 application with a bounded SQLite event journal, optional authenticated management API and a Vue 3 / TypeScript UI. MySQL, MariaDB and PostgreSQL sources embed Debezium; MongoDB uses the native synchronous driver and Change Streams. ClickHouse uses a restricted HTTP client for limited source modes and envelope sinks. Kafka is an optional Java-client endpoint, not a required transport for direct database tasks.
 
 Operational behavior is described in [RUNBOOK.md](RUNBOOK.md), transformations in [MAPPINGS.md](MAPPINGS.md), and observed compatibility in [ACCEPTANCE.md](ACCEPTANCE.md). This document describes the implemented architecture rather than a future capability wishlist.
 

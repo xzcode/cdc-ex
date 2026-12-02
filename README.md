@@ -1,12 +1,12 @@
-# CDC EX
+# EX CDC
 
-<img src="assets/ex-brand/icon.png" width="80" height="80" alt="CDC EX logo" />
+<img src="assets/ex-brand/icon.png" width="80" height="80" alt="EX CDC logo" />
 
-[简体中文](docs/README.zh-CN.md) · [Operator runbook](docs/RUNBOOK.md) · [Release candidates](https://github.com/xzcode/cdc-ex/releases)
+[简体中文](docs/README.zh-CN.md) · [Operator runbook](docs/RUNBOOK.md) · [Release candidates](https://github.com/xzcode/ex-cdc/releases)
 
-CDC EX is a self-hosted, one-way change capture and synchronization service. It includes native database capture, optional Kafka endpoints, a bounded durable journal, explicit mappings, and an English/Simplified Chinese management UI.
+EX CDC is a self-hosted, one-way change capture and synchronization service. It includes native database capture, optional Kafka endpoints, a bounded durable journal, explicit mappings, and an English/Simplified Chinese management UI.
 
-**Version: 0.1.0-rc.2.** The M1–M9 implementation is present. A release candidate is published only after the complete [V1 CI](https://github.com/xzcode/cdc-ex/actions/workflows/ci.yml) passes for the exact source commit and packaged JAR. See [acceptance scope](docs/ACCEPTANCE.md), [release notes](docs/RELEASE_NOTES.md) and [known limits](docs/V1_SCOPE.md). Tested configurations are not a claim that every database version or every source/target pairing is compatible.
+**Version: 0.1.0-rc.3.** The M1–M9 implementation is present. A release candidate is published only after the complete [V1 CI](https://github.com/xzcode/ex-cdc/actions/workflows/ci.yml) passes for the exact source commit and packaged JAR. See [acceptance scope](docs/ACCEPTANCE.md), [release notes](docs/RELEASE_NOTES.md) and [known limits](docs/V1_SCOPE.md). Tested configurations are not a claim that every database version or every source/target pairing is compatible.
 
 ## Connectors
 
@@ -17,7 +17,7 @@ CDC EX is a self-hosted, one-way change capture and synchronization service. It 
 | MongoDB | Fixed-boundary snapshot and exact-image Change Streams; replica sets only | BSON-preserving keyed replace/upsert/delete | [MongoDB](docs/M3_MONGODB.md) |
 | PostgreSQL | Initial snapshot and pgoutput logical WAL | Transactional keyed upsert/delete | [PostgreSQL](docs/M4_POSTGRESQL.md) |
 | ClickHouse | Finite snapshot, guaranteed append cursor or producer-maintained changelog | Event history or versioned current state | [ClickHouse](docs/M5_CLICKHOUSE.md) |
-| Apache Kafka | Retained CDC EX envelopes, per-partition offsets | Keyed CDC EX envelope publication | [Kafka](docs/M5K_KAFKA.md) |
+| Apache Kafka | Retained EX CDC envelopes, per-partition offsets | Keyed EX CDC envelope publication | [Kafka](docs/M5K_KAFKA.md) |
 
 Kafka is optional. Direct database tasks need no broker. ClickHouse ordinary tables do not provide general row-level native CDC; cursor mode cannot infer arbitrary updates, deletes or late-visible rows below its watermark.
 
@@ -36,7 +36,7 @@ docker compose up -d --build
 
 Open **http://127.0.0.1:8080** and enter the admin token from `.env`. Create source and target connections, test their roles, create a task, validate its mapping and start it. Database resources, publications/slots and Kafka topics must already exist. Credentials are encrypted in the control store; the separate deployment key is required to reopen that store. The Compose container uses UID 10001, a read-only root filesystem and a persistent `/data` volume. Database hosts in container connections must be reachable from that container; `127.0.0.1` means the CDC container itself.
 
-For a downloaded release JAR, Java 21 is sufficient. Configure `CDC_MODE=server`, `CDC_DATA_DIR`, `CDC_ADMIN_TOKEN` and either `CDC_MASTER_KEY` or a protected `CDC_MASTER_KEY_FILE`; run `java -jar cdc-ex-0.1.0-rc.2.jar`. Binding defaults to loopback. [RUNBOOK.md](docs/RUNBOOK.md) contains complete JAR, API, TLS, backup and recovery instructions.
+For a downloaded release JAR, Java 21 is sufficient. Configure `CDC_MODE=server`, `CDC_DATA_DIR`, `CDC_ADMIN_TOKEN` and either `CDC_MASTER_KEY` or a protected `CDC_MASTER_KEY_FILE`; run `java -jar ex-cdc-0.1.0-rc.3.jar`. Binding defaults to loopback. [RUNBOOK.md](docs/RUNBOOK.md) contains complete JAR, API, TLS, backup and recovery instructions.
 
 ## Build and run a single task
 
@@ -48,7 +48,7 @@ npm --prefix cdc-web run build
 mvn -B -ntp clean verify
 CDC_RUN=true CDC_TASK_FILE=/absolute/path/task.json \
   CDC_DATA_DIR=/absolute/path/task-state \
-  java -jar cdc-server/target/cdc-server-0.1.0-rc.2.jar
+  java -jar cdc-server/target/cdc-server-0.1.0-rc.3.jar
 ```
 
 Start with an [example task](examples/tasks), replace its explicit configuration placeholders, and protect the resulting file. `CDC_PREFLIGHT_ONLY=true` validates prerequisites without starting capture. A task captures one table, collection or topic; managed mode has no fixed active task-count cap. Actual concurrency depends on host resources and endpoint ownership.
@@ -73,6 +73,8 @@ A project license has not yet been selected. Apache-2.0 was proposed during desi
 
 ### Optional management database
 
-CDC EX supports SQLite (default), MySQL or MongoDB for encrypted connection/task definitions, state, identities and audit records. Per-task journals and native checkpoints remain local in every mode. See [Control database configuration](docs/CONTROL_DATABASE.md). Switching an existing deployment requires the explicit offline migration command (post-rc.2). See the release page for the exact validated candidate.
+EX CDC supports SQLite (default), MySQL or MongoDB for encrypted connection/task definitions, state, identities and audit records. Per-task journals and native checkpoints remain local in every mode. See [Control database configuration](docs/CONTROL_DATABASE.md). Switching an existing deployment uses the explicit offline migration command. See the release page for the exact validated candidate.
 
 The development branch adds multi-resource batch creation, grouping, bulk lifecycle actions, and measured throughput/event-age monitoring. See [Batch tasks and telemetry](docs/BATCH_TASKS.md).
+
+Upgrading from the former repository name? Read [rename and upgrade compatibility](docs/BRAND_COMPATIBILITY.md) before changing your Compose project or data directory.

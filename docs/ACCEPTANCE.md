@@ -29,7 +29,7 @@ This covers the explicit scripts and their assertions. It does not establish all
 Build the UI and JAR as described in the root README. Acceptance scripts require Docker, Bash, OpenSSL, Python 3 and Java 21; Kafka JUnit fixtures also require Maven. Each script uses disposable, uniquely named services and credentials and removes only its own resources. Services use bounded memory; run sequentially on a small host.
 
 ```bash
-JAR=cdc-server/target/cdc-server-0.1.0-rc.2.jar
+JAR=cdc-server/target/cdc-server-0.1.0-rc.3.jar
 CDC_TEST_SOURCE_TYPE=MYSQL CDC_TEST_TARGET_TYPE=MARIADB bash scripts/mysql-smoke.sh "$JAR"
 bash scripts/mongodb-smoke.sh "$JAR"
 bash scripts/postgresql-smoke.sh "$JAR"

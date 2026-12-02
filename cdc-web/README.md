@@ -1,4 +1,4 @@
-# CDC EX management UI
+# EX CDC management UI
 
 Vue 3 and TypeScript, built with Vite. The production bundle contains its own code and styles; there are no CDN scripts, remote fonts, analytics, or runtime template compilation. English is the default language; the language control switches every interface label to Simplified Chinese.
 

@@ -1,0 +1,7 @@
+# EX CDC rename and upgrade compatibility
+
+The repository is now [xzcode/ex-cdc](https://github.com/xzcode/ex-cdc). The product name is EX CDC; new release assets are named `ex-cdc-<version>.*` and the local Compose image is `ex-cdc:local`. Published earlier tags, assets and historical screenshots remain unchanged. The approved EX Brand V1.0 logo is unchanged; the pinned asset provenance intentionally retains its upstream product key `cdc-ex`.
+
+The rename does not change task IDs, the SQLite journal and recovery protocol fingerprint, Kafka envelope format identifier `CDC_EX`, encrypted control store key-check strings, database table/collection names, environment variables `CDC_*`, Java package names or internal Maven module IDs. Browser storage keys are also preserved. Keep the existing deployment key and complete data directory; use offline management database migration only when changing database backends.
+
+Existing Compose installations must keep their original Compose project name and named volume. A directory rename can otherwise select a different project name and create an empty volume. For installations originally created with the default project name from the old clone directory, use `docker compose -p cdc-ex up -d --build` from the new checkout; for custom project names, keep the original value. The Compose service key `cdc-ex` remains unchanged. Never delete the old volume to complete an upgrade. Back up the stopped service first, and verify the same tasks and checkpoints appear before resuming.

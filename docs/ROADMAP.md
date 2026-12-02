@@ -1,6 +1,6 @@
 # M0–M9 delivery map
 
-The `0.1.0-rc.2` implementation covers every stage below. Release publication is conditional on the exact commit passing the aggregate V1 CI gate. This map distinguishes implemented deliverables from the evidence used to accept them; it does not certify untested versions or pairings.
+The `0.1.0-rc.3` implementation covers every stage below. Release publication is conditional on the exact commit passing the aggregate V1 CI gate. This map distinguishes implemented deliverables from the evidence used to accept them; it does not certify untested versions or pairings.
 
 | Stage | Implemented deliverable | Acceptance gate |
 | --- | --- | --- |

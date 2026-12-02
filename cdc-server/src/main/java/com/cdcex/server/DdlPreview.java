@@ -21,7 +21,7 @@ final class DdlPreview {
         }
         definitions.add("  PRIMARY KEY ("+String.join(", ",source.keyFields().stream().map(spec.mapping()::targetField).map(k->quote(k,postgres)).toList())+")");
         String sql="CREATE TABLE "+quote(namespace,postgres)+"."+quote(table,postgres)+" (\n"+String.join(",\n",definitions)+"\n)"+(postgres?";":" ENGINE=InnoDB;");
-        return Map.of("sql",sql,"executable",false,"message","Review widths, precision, collation and nullability. CDC EX never executes this preview.");
+        return Map.of("sql",sql,"executable",false,"message","Review widths, precision, collation and nullability. EX CDC never executes this preview.");
     }
     private static String quote(String name,boolean postgres){if(!name.matches("[A-Za-z_][A-Za-z0-9_]{0,62}"))throw new IllegalArgumentException("Unsupported identifier");return postgres?"\""+name+"\"":"`"+name+"`";}
 }

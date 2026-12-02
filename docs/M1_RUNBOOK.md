@@ -12,7 +12,7 @@ TLS modes are `VERIFY_IDENTITY`, `VERIFY_CA`, `REQUIRED` and `DISABLED`. `REQUIR
 
 Configure `log_bin=ON`, `binlog_format=ROW` and `binlog_row_image=FULL`. Grant the source account the read, replication, metadata and snapshot-lock permissions required by the pinned Debezium connector: `SELECT`, `RELOAD`, `SHOW DATABASES`, `REPLICATION SLAVE` and `REPLICATION CLIENT`; environments using table-level snapshot locking also need `LOCK TABLES`. Scope these with the [Debezium MySQL setup instructions](https://debezium.io/documentation/reference/3.2/connectors/mysql.html#setting-up-mysql).
 
-**Both source and sink accounts also require `PROCESS`.** CDC EX reads `information_schema.INNODB_TABLES.TABLE_ID` to distinguish a table generation from a same-named replacement or truncation. MySQL requires `PROCESS` for that metadata. Identity includes `server_uuid` and the InnoDB table ID; namespace/configuration and schema are fingerprinted separately. See the [MySQL 8.4 INNODB_TABLES reference](https://dev.mysql.com/doc/refman/8.4/en/information-schema-innodb-tables-table.html).
+**Both source and sink accounts also require `PROCESS`.** EX CDC reads `information_schema.INNODB_TABLES.TABLE_ID` to distinguish a table generation from a same-named replacement or truncation. MySQL requires `PROCESS` for that metadata. Identity includes `server_uuid` and the InnoDB table ID; namespace/configuration and schema are fingerprinted separately. See the [MySQL 8.4 INNODB_TABLES reference](https://dev.mysql.com/doc/refman/8.4/en/information-schema-innodb-tables-table.html).
 
 Size binlog retention for snapshots, outages and recovery from backup. The tool does not enable logging, grant privileges, purge logs or select a new offset when history is unavailable. A full physical clone preserving server/table identities is outside automatic generation fencing.
 
@@ -39,9 +39,9 @@ Delivered payloads are now compacted into permanent identity/digest receipts. Th
 ## Fixtures
 
 ```bash
-bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.2.jar
+bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.3.jar
 CDC_TEST_SOURCE_TYPE=MYSQL CDC_TEST_TARGET_TYPE=MARIADB \
-  bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.2.jar
+  bash scripts/mysql-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.3.jar
 ```
 
 MySQL→MySQL, MySQL→MariaDB, MariaDB→MySQL and MariaDB→MariaDB are separate disposable acceptance cases. Other database pairings have separate cross-system fixtures. Actual executions and remaining gaps are recorded centrally; this runbook does not assert that a particular artifact passed a fixture.

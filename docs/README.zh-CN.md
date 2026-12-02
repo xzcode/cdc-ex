@@ -1,12 +1,12 @@
-# CDC EX
+# EX CDC
 
-<img src="../assets/ex-brand/icon.png" width="80" height="80" alt="CDC EX logo" />
+<img src="../assets/ex-brand/icon.png" width="80" height="80" alt="EX CDC logo" />
 
-[English](../README.md) · [运行手册](RUNBOOK.md) · [发布候选版](https://github.com/xzcode/cdc-ex/releases)
+[English](../README.md) · [运行手册](RUNBOOK.md) · [发布候选版](https://github.com/xzcode/ex-cdc/releases)
 
-CDC EX 是一个自托管的单向数据库变更捕获与同步工具，包含原生 CDC 连接器、可选 Kafka 输入输出、持久化事件日志、显式字段映射，以及英文/简体中文管理界面。
+EX CDC 是一个自托管的单向数据库变更捕获与同步工具，包含原生 CDC 连接器、可选 Kafka 输入输出、持久化事件日志、显式字段映射，以及英文/简体中文管理界面。
 
-**当前版本：0.1.0-rc.2，M1–M9 功能已实现。** 发布流程要求完整 [V1 CI](https://github.com/xzcode/cdc-ex/actions/workflows/ci.yml) 对同一提交、同一份 JAR 全部通过。具体版本和链路以[验收矩阵](ACCEPTANCE.md)、发布附件中的构建信息与测试报告为准；连接器存在不表示所有数据库版本或任意两端组合都已验证。
+**当前版本：0.1.0-rc.3，M1–M9 功能已实现。** 发布流程要求完整 [V1 CI](https://github.com/xzcode/ex-cdc/actions/workflows/ci.yml) 对同一提交、同一份 JAR 全部通过。具体版本和链路以[验收矩阵](ACCEPTANCE.md)、发布附件中的构建信息与测试报告为准；连接器存在不表示所有数据库版本或任意两端组合都已验证。
 
 ## 支持范围
 
@@ -17,7 +17,7 @@ CDC EX 是一个自托管的单向数据库变更捕获与同步工具，包含�
 | MongoDB | 副本集一致边界快照 + 精确前后镜像 Change Streams | 保留 BSON 类型的文档替换、插入、删除 |
 | PostgreSQL | 初始快照 + pgoutput 逻辑 WAL | 按主键事务写入、更新、删除 |
 | ClickHouse | 有限快照、受约束追加游标、应用维护的变更表 | 事件历史或版本化当前状态 |
-| Kafka | 按分区消费保留的 CDC EX 事件 | 按键发布 CDC EX 事件 |
+| Kafka | 按分区消费保留的 EX CDC 事件 | 按键发布 EX CDC 事件 |
 
 Kafka 是可选端点，数据库直连同步不依赖 Kafka。MongoDB 当前要求副本集，拒绝分片集群。ClickHouse 普通表没有通用原生行级 CDC；追加游标不能推断任意更新、删除或落在已读水位之前的迟到记录。
 
@@ -36,7 +36,7 @@ docker compose up -d --build
 
 访问 **http://127.0.0.1:8080**，输入 `.env` 中的管理员令牌。创建源连接和目标连接，按实际角色测试，创建任务并验证映射后启动。连接里的数据库地址必须从容器内部可达；容器里的 `127.0.0.1` 指向 CDC 容器本身。
 
-JAR 模式需要 Java 21。设置 `CDC_MODE=server`、`CDC_DATA_DIR`、`CDC_ADMIN_TOKEN`，并设置 `CDC_MASTER_KEY` 或受保护的 `CDC_MASTER_KEY_FILE`，然后执行 `java -jar cdc-ex-0.1.0-rc.2.jar`。完整配置、API 示例、权限要求和恢复操作见[运行手册](RUNBOOK.md)。
+JAR 模式需要 Java 21。设置 `CDC_MODE=server`、`CDC_DATA_DIR`、`CDC_ADMIN_TOKEN`，并设置 `CDC_MASTER_KEY` 或受保护的 `CDC_MASTER_KEY_FILE`，然后执行 `java -jar ex-cdc-0.1.0-rc.3.jar`。完整配置、API 示例、权限要求和恢复操作见[运行手册](RUNBOOK.md)。
 
 从源代码构建需要 JDK 21、Maven 3.9、Node 24：
 
@@ -65,3 +65,5 @@ mvn -B -ntp clean verify
 默认 SQLite，也可选 MySQL 或 MongoDB 保存加密连接、任务、状态及操作日志。任务数量不设固定上限；实际并发受机器资源及源端、目标端安全约束影响。每个任务的 SQLite WAL 与原生检查点仍保留在本地。已有实例不可直接切换数据库类型；rc.2 之后的开发版本提供离线迁移命令，支持三种数据库互转，并保留原库和本地同步位点。配置见 [管理数据库](CONTROL_DATABASE.md)。
 
 开发版本增加多资源批量创建、任务分组、批量启停与真实吞吐量/投递事件延迟监控。详见 [批量任务与监控](BATCH_TASKS.md)。
+
+从旧仓库升级时，请先阅读[品牌更名与兼容性](BRAND_COMPATIBILITY.md)，保留原 Compose 项目名称及持久化数据卷。

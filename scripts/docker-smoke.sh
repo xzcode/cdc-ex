@@ -44,10 +44,10 @@ import hashlib,json,pathlib,sys
 folder=pathlib.Path(sys.argv[1])
 build=json.loads((folder/'build.json').read_text())
 assert build['commit']==sys.argv[2] and build['version']==sys.argv[3], 'Tested binary has different provenance'
-assert build['jarSha256']==hashlib.sha256((folder/'cdc-ex.jar').read_bytes()).hexdigest(), 'Tested binary hash mismatch'
+assert build['jarSha256']==hashlib.sha256((folder/'ex-cdc.jar').read_bytes()).hexdigest(), 'Tested binary hash mismatch'
 PY
     mkdir "$work/tested-artifact"
-    cp "$verified/cdc-ex.jar" "$work/tested-artifact/cdc-ex.jar"
+    cp "$verified/ex-cdc.jar" "$work/tested-artifact/ex-cdc.jar"
     DOCKER_BUILDKIT=1 docker build --pull --target tested --build-context "tested-artifact=$work/tested-artifact" --tag "$image" .
   else
     docker build --pull --tag "$image" .
@@ -122,7 +122,7 @@ fi
 curl --max-time 10 -fsS "$base/api/health" >"$work/health.json"
 python3 - "$work/health.json" <<'PY'
 import json,sys
-assert json.load(open(sys.argv[1]))=={'status':'UP','product':'CDC EX'}
+assert json.load(open(sys.argv[1]))=={'status':'UP','product':'EX CDC'}
 PY
 [[ $(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$base/api/connections") == 401 ]]
 curl --max-time 10 -fsS "$base/" >"$work/index.html"

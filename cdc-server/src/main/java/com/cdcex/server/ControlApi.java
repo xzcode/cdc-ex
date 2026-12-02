@@ -16,7 +16,7 @@ public final class ControlApi {
     public record BulkInput(List<String> ids,String action,String group){}
     public record ComparisonInput(boolean sourceQuiescent,int maxRows){}
     public record LimitsInput(long journalBytes,long journalEvents,int batchSize,int maxFailures){}
-    @GetMapping("/health") public Map<String,String> health(){return Map.of("status","UP","product","CDC EX");}
+    @GetMapping("/health") public Map<String,String> health(){return Map.of("status","UP","product","EX CDC");}
     @GetMapping("/connectors") public Object connectors(){return registry.capabilities();}
     @GetMapping("/connections") public Object connections()throws Exception{List<Map<String,Object>> rows=new ArrayList<>();for(var r:store.list("connection"))rows.add(publicConnection(r));return rows;}
     @PostMapping("/connections") @ResponseStatus(HttpStatus.CREATED) public Object connection(@RequestBody ConnectionInput input)throws Exception{

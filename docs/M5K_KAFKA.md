@@ -15,7 +15,7 @@ The Kafka-specific acceptance runs on 2026-11-26 used **Kafka client 3.9.1 again
 | Group ownership | All partitions must belong to this task; joining the same group with another worker blocks this task |
 | Sink | Existing explicit topic, keyed publication, `acks=all`, producer idempotence, one in-flight request per connection |
 | Key changes | An update with a changed key becomes an old-key DELETE followed by a new-key INSERT |
-| Format | CDC EX JSON envelope version 1, including exact decimal JSON values and nested typed wrappers |
+| Format | EX CDC JSON envelope version 1, including exact decimal JSON values and nested typed wrappers |
 | Delete | Non-null DELETE envelope; broker tombstones are rejected by the source |
 | Ordering | Broker order within each partition; no global ordering or cross-partition transaction atomicity |
 | Identity | Cluster ID, topic ID, topic name, partition and offset; topic replacement is rejected |
@@ -107,7 +107,7 @@ MySQL source -> Kafka topic A -> Kafka topic B -> MySQL target
 The script checks snapshot, insert/update/delete, primary-key change, consumer restart, destination failure/retry, broker outage/recovery and an invalid envelope that must leave source offsets unchanged. The fixtures use exact `apache/kafka:4.0.0` and `mysql:8.4.13` image tags; the script also prints the versions actually running. It removes only containers/volumes created by the fixture.
 
 ```bash
-bash scripts/kafka-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.2.jar
+bash scripts/kafka-smoke.sh cdc-server/target/cdc-server-0.1.0-rc.3.jar
 
 # Include the broker-specific Java integration suite while the disposable broker is alive:
 CDC_TEST_KAFKA_BROKER_SUITE=true bash scripts/kafka-smoke.sh
@@ -127,7 +127,7 @@ Code and fixtures do not establish a compatibility claim by themselves. Record s
 
 ## 简体中文
 
-Kafka 是可选的数据源和目标端，数据库直连同步不依赖 Kafka。当前支持一个明确指定的主题、独占消费组，以及 CDC EX v1 JSON 信封；支持数据库写入 Kafka、Kafka 写入数据库和 Kafka 主题转发。原始消息、Debezium JSON、Avro/Protobuf 与共享消费组暂未实现。
+Kafka 是可选的数据源和目标端，数据库直连同步不依赖 Kafka。当前支持一个明确指定的主题、独占消费组，以及 EX CDC v1 JSON 信封；支持数据库写入 Kafka、Kafka 写入数据库和 Kafka 主题转发。原始消息、Debezium JSON、Avro/Protobuf 与共享消费组暂未实现。
 
 消费端先把整个批次写入本地持久化日志，再保存本地下一条 offset，最后提交消费组 offset。重启优先使用本地位点；位点过期、主题重建、状态文件丢失或无效消息都会阻塞，不会自动跳到最新。新增分区从该分区最早保留的位置开始。目标端分区数变化会阻塞，避免静默改变同一实体的分区路由。
 

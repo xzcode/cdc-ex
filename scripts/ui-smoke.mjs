@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Real browser acceptance against an isolated CDC EX server and MySQL fixture.
+// Real browser acceptance against an isolated EX CDC server and MySQL fixture.
 // Invoked by security-smoke.sh with CDC_TEST_UI=true; no API mocking.
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'

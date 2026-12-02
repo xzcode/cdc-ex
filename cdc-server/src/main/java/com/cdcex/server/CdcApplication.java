@@ -32,7 +32,7 @@ public class CdcApplication {
     }
     public static void main(String[] args){
         BINLOG_LOGGER.setLevel(java.util.logging.Level.OFF);
-        try{run(args);}catch(Exception e){Failure f=Failure.describe(e);System.err.println("CDC EX blocked ["+f.code()+"] "+f.message()+" Diagnostic location: "+f.location());System.exit(2);}
+        try{run(args);}catch(Exception e){Failure f=Failure.describe(e);System.err.println("EX CDC blocked ["+f.code()+"] "+f.message()+" Diagnostic location: "+f.location());System.exit(2);}
     }
     static void run(String[] args)throws Exception{
         Map<String,String> env=System.getenv();
@@ -46,14 +46,14 @@ public class CdcApplication {
             app.setDefaultProperties(Map.of("server.address",address,"server.port",env.getOrDefault("CDC_PORT","8080"),"spring.main.banner-mode","off","server.error.include-message","never","server.error.include-stacktrace","never","spring.jackson.deserialization.fail-on-unknown-properties","true"));
             app.run(args);return;
         }
-        if(!"true".equalsIgnoreCase(env.get("CDC_RUN"))){System.out.println("CDC EX: set CDC_MODE=server for the management UI, or CDC_RUN=true CDC_TASK_FILE=task.json CDC_DATA_DIR=/persistent/task for a single task. See docs/RUNBOOK.md.");return;}
+        if(!"true".equalsIgnoreCase(env.get("CDC_RUN"))){System.out.println("EX CDC: set CDC_MODE=server for the management UI, or CDC_RUN=true CDC_TASK_FILE=task.json CDC_DATA_DIR=/persistent/task for a single task. See docs/RUNBOOK.md.");return;}
         TaskSpec spec=task(env);Path dir=Path.of(required(env,"CDC_DATA_DIR")).toAbsolutePath().normalize();var registry=new ConnectorRegistry();
         if("true".equalsIgnoreCase(env.get("CDC_PREFLIGHT_ONLY"))){TaskRunner.validate(spec,registry,!Files.exists(dir.resolve("journal.db")));System.out.println("Preflight passed; no source capture started");return;}
         try(var runner=TaskRunner.open(spec,dir,registry)){
             var stopped=new CountDownLatch(1);
             Thread hook=new Thread(()->{runner.runtime().requestStop();try{stopped.await(45,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}},"cdc-stop");
             Runtime.getRuntime().addShutdownHook(hook);
-            try{System.out.println("CDC EX task started: "+spec.id());runner.run();}
+            try{System.out.println("EX CDC task started: "+spec.id());runner.run();}
             finally{stopped.countDown();try{Runtime.getRuntime().removeShutdownHook(hook);}catch(IllegalStateException ignored){}}
         }
     }

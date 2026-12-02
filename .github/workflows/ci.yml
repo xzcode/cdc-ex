@@ -56,17 +56,17 @@ jobs:
         run: |
           CURRENT_VERSION=$(cat VERSION)
           mkdir -p target/tested
-          cp "cdc-server/target/cdc-server-$CURRENT_VERSION.jar" target/tested/cdc-ex.jar
+          cp "cdc-server/target/cdc-server-$CURRENT_VERSION.jar" target/tested/ex-cdc.jar
           cp target/bom.json target/tested/bom.json
-          java -jar target/tested/cdc-ex.jar | tee target/usage.txt
-          grep -F -- 'CDC EX:' target/usage.txt
+          java -jar target/tested/ex-cdc.jar | tee target/usage.txt
+          grep -F -- 'EX CDC:' target/usage.txt
           python3 - <<'PY'
           import hashlib,json,os,pathlib,subprocess
           folder=pathlib.Path('target/tested')
           commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
           assert commit==os.environ['GITHUB_SHA']
           metadata={'version':pathlib.Path('VERSION').read_text().strip(),'commit':commit,
-            'jarSha256':hashlib.sha256((folder/'cdc-ex.jar').read_bytes()).hexdigest(),
+            'jarSha256':hashlib.sha256((folder/'ex-cdc.jar').read_bytes()).hexdigest(),
             'sbomSha256':hashlib.sha256((folder/'bom.json').read_bytes()).hexdigest(),
             'workflowRunId':os.environ['GITHUB_RUN_ID'],'workflowAttempt':os.environ['GITHUB_RUN_ATTEMPT'],
             'workflowUrl':f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
@@ -170,7 +170,7 @@ jobs:
         env:
           SMOKE_SCRIPT: scripts/${{ matrix.script }}-smoke.sh
           MVN: ${{ github.workspace }}/scripts/ci-maven.sh
-        run: bash "$SMOKE_SCRIPT" target/tested/cdc-ex.jar
+        run: bash "$SMOKE_SCRIPT" target/tested/ex-cdc.jar
       - name: Upload real UI acceptance screenshots
         if: always() && matrix.script == 'security'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -236,8 +236,8 @@ jobs:
           CDC_BUILD_RUN_ID: ${{ github.run_id }}
           CDC_ACCEPTANCE_REPORT: target/acceptance/acceptance-results.json
         run: |
-          bash scripts/package-release.sh target/tested/cdc-ex.jar dist/release target/tested/bom.json target/tested/build.json
-          cp target/tested/cdc-ex.jar target/altered.jar
+          bash scripts/package-release.sh target/tested/ex-cdc.jar dist/release target/tested/bom.json target/tested/build.json
+          cp target/tested/ex-cdc.jar target/altered.jar
           printf '\n' >> target/altered.jar
           if bash scripts/package-release.sh target/altered.jar target/rejected-release target/tested/bom.json target/tested/build.json; then
             echo 'Packaging accepted a modified binary' >&2
