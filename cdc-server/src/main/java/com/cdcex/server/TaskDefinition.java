@@ -26,6 +26,7 @@ public record TaskDefinition(String id,String name,String sourceConnectionId,Str
         if(value.length()>80||value.codePoints().anyMatch(Character::isISOControl))throw new IllegalArgumentException("Invalid task group");
         return value;
     }
+    TaskDefinition withMetadata(String name,String group){return new TaskDefinition(id,name,sourceConnectionId,sinkConnectionId,snapshotMode,mapping,journalBytes,journalEvents,batchSize,maxFailures,group,sourceOverrides,sinkOverrides);}
     TaskDefinition withGroup(String value){return new TaskDefinition(id,name,sourceConnectionId,sinkConnectionId,snapshotMode,mapping,journalBytes,journalEvents,batchSize,maxFailures,value,sourceOverrides,sinkOverrides);}
     TaskDefinition withLimits(long bytes,long events,int batch,int failures){return new TaskDefinition(id,name,sourceConnectionId,sinkConnectionId,snapshotMode,mapping,bytes,events,batch,failures,group,sourceOverrides,sinkOverrides);}
     static String resource(Endpoint endpoint){return endpoint.option(endpoint.type().equals("KAFKA")?"topic":"table","");}

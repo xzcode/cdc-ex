@@ -12,6 +12,8 @@ public final class ControlApi {
     private final ControlRepository store;private final ConnectorRegistry registry;private final TaskManager tasks;
     public ControlApi(ControlRepository store,ConnectorRegistry registry,TaskManager tasks){this.store=store;this.registry=registry;this.tasks=tasks;}
     public record ConnectionInput(String id,String name,Endpoint endpoint){}
+    public record MetadataInput(String name,String group,String revision){}
+    public record DefinitionInput(TaskDefinition definition,String revision){}
     public record BatchCreateInput(List<TaskDefinition> tasks){}
     public record BulkInput(List<String> ids,String action,String group){}
     public record ComparisonInput(boolean sourceQuiescent,int maxRows){}
@@ -48,6 +50,15 @@ public final class ControlApi {
     @GetMapping("/tasks/{id}") public Object task(@PathVariable("id") String id)throws Exception{return tasks.view(store.get("task",id));}
     @PostMapping("/tasks") @ResponseStatus(HttpStatus.CREATED) public Object task(@RequestBody TaskDefinition definition)throws Exception{
         tasks.create(definition);return task(definition.id());
+    }
+    @PutMapping("/tasks/{id}/metadata") public Object metadata(@PathVariable("id") String id,@RequestBody MetadataInput input)throws Exception{
+        tasks.editMetadata(id,input.name(),input.group(),input.revision());return task(id);
+    }
+    @PutMapping("/tasks/{id}/definition") public Object editDefinition(@PathVariable("id") String id,@RequestBody DefinitionInput input)throws Exception{
+        tasks.editDraft(id,input.definition(),input.revision());return task(id);
+    }
+    @PostMapping("/tasks/{id}/copy") @ResponseStatus(HttpStatus.CREATED) public Object copy(@PathVariable("id") String id,@RequestBody DefinitionInput input)throws Exception{
+        tasks.copy(id,input.definition(),input.revision());return task(input.definition().id());
     }
     @PostMapping("/tasks/batch") @ResponseStatus(HttpStatus.OK) public Object createBatch(@RequestBody BatchCreateInput input)throws Exception{return tasks.createBatch(input.tasks());}
     @PostMapping("/tasks/bulk") public Object bulk(@RequestBody BulkInput input)throws Exception{return tasks.bulk(input.ids(),input.action(),input.group());}

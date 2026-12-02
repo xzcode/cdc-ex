@@ -36,6 +36,60 @@ public final class TaskManager implements AutoCloseable {
         if(Files.exists(taskDirectory(d.id()),LinkOption.NOFOLLOW_LINKS))throw new IllegalStateException("Task recovery directory already exists");
         store.create("task",d.id(),d.name(),CdcApplication.JSON.writeValueAsString(d));
     }
+    private static String revision(ControlStore.Record record){return EventCodec.digest(record.json());}
+    private ControlStore.Record checkedRevision(String id,String expected)throws Exception{
+        var record=store.get("task",id);
+        if(expected==null||!revision(record).equals(expected))throw new IllegalStateException("Task definition changed; reload before editing");
+        return record;
+    }
+    private boolean definitionEditable(ControlStore.Record record){
+        return record.state().equals("DRAFT")&&!active.containsKey(record.id())&&!Files.exists(taskDirectory(record.id()),LinkOption.NOFOLLOW_LINKS);
+    }
+    public synchronized void editMetadata(String id,String name,String group,String expected)throws Exception{
+        var record=checkedRevision(id,expected);
+        var old=CdcApplication.JSON.readValue(record.json(),TaskDefinition.class);
+        var next=old.withMetadata(name,group);
+        if(!old.equals(next))store.replace("task",id,next.name(),CdcApplication.JSON.writeValueAsString(next));
+    }
+    public synchronized void editDraft(String id,TaskDefinition next,String expected)throws Exception{
+        var record=checkedRevision(id,expected);
+        if(next==null||!id.equals(next.id()))throw new IllegalArgumentException("Resource ID cannot change");
+        if(!definitionEditable(record))throw new IllegalStateException("A started generation is immutable; copy it to a new task");
+        checkDefinition(next);
+        var old=CdcApplication.JSON.readValue(record.json(),TaskDefinition.class);
+        if(!old.equals(next)){
+            // The old validation identities must not describe a changed, unstarted definition.
+            // If replacement fails, the old definition will be revalidated before starting.
+            store.identities(id,null,null);
+            store.replace("task",id,next.name(),CdcApplication.JSON.writeValueAsString(next));
+        }
+    }
+    public synchronized void copy(String id,TaskDefinition next,String expected)throws Exception{
+        var record=checkedRevision(id,expected);
+        if(next==null||id.equals(next.id()))throw new IllegalArgumentException("Copy requires a new task ID");
+        var old=CdcApplication.JSON.readValue(record.json(),TaskDefinition.class);
+        TaskSpec original=old.resolve(connection(old.sourceConnectionId()),connection(old.sinkConnectionId()));
+        TaskSpec candidate=checkDefinition(next);
+        if(original.sink().equals(candidate.sink())||
+            (old.sinkConnectionId().equals(next.sinkConnectionId())&&TaskDefinition.resource(original.sink()).equals(TaskDefinition.resource(candidate.sink()))))
+            throw new IllegalArgumentException("Copy requires a different destination resource");
+        Endpoint a=original.source(),b=candidate.source();
+        if(old.sourceConnectionId().equals(next.sourceConnectionId())&&a.type().equals(b.type())){
+            String identity=switch(a.type()){
+                case "MYSQL","MARIADB"->"replicationServerId";
+                case "POSTGRESQL"->"slot";
+                case "KAFKA"->"groupId";
+                default->"";
+            };
+            if(!identity.isEmpty()){
+                String first=a.require(identity),second=b.require(identity);
+                boolean same=Set.of("MYSQL","MARIADB").contains(a.type())?Long.parseLong(first)==Long.parseLong(second):first.equals(second);
+                if(same)throw new IllegalArgumentException("Copy requires a distinct source replication identity");
+            }
+        }
+        // Only create a stopped definition. Never copy, create or modify journal/checkpoint files.
+        create(next);
+    }
     /** Precheck the complete request before any writes. Each durable create is reported separately.
      * Exact retries are safe; a different definition under an existing ID is rejected.
      */
@@ -103,7 +157,10 @@ public final class TaskManager implements AutoCloseable {
     public TaskRunner.Validation validate(String id)throws Exception{return validateSpec(id,specification(id));}
     private TaskRunner.Validation validateSpec(String id,TaskSpec spec)throws Exception{
         TaskRunner.Validation v=TaskRunner.validate(spec,registry,!Files.exists(taskDirectory(id).resolve("journal.db")));
-        synchronized(this){guardGraph(id,v);store.identities(id,v.source().identity(),v.sink().identity());}
+        synchronized(this){
+            if(!spec.equals(specification(id)))throw new IllegalStateException("Task configuration changed during validation; retry preflight");
+            guardGraph(id,v);store.identities(id,v.source().identity(),v.sink().identity());
+        }
         store.audit("VALIDATE_TASK",id,"OK");return v;
     }
     private void guardGraph(String id,TaskRunner.Validation v)throws Exception{
@@ -139,7 +196,7 @@ public final class TaskManager implements AutoCloseable {
         Map<String,Object> view=new LinkedHashMap<>();view.put("id",d.id());view.put("name",d.name());view.put("sourceConnectionId",d.sourceConnectionId());view.put("sinkConnectionId",d.sinkConnectionId());view.put("snapshotMode",d.snapshotMode());view.put("mapping",d.mapping());
         view.put("state",record.state());view.put("error",record.error());view.put("updated",record.updated());
         TaskSpec settings=d.resolve(endpoints==null?connection(d.sourceConnectionId()):Objects.requireNonNull(endpoints.get(d.sourceConnectionId())),endpoints==null?connection(d.sinkConnectionId()):Objects.requireNonNull(endpoints.get(d.sinkConnectionId())));
-        view.put("group",d.group());view.put("sourceResource",TaskDefinition.resource(settings.source()));view.put("sinkResource",TaskDefinition.resource(settings.sink()));
+        view.put("definitionRevision",revision(record));view.put("definitionEditable",definitionEditable(record));view.put("group",d.group());view.put("sourceResource",TaskDefinition.resource(settings.source()));view.put("sinkResource",TaskDefinition.resource(settings.sink()));
         view.put("sourceOverrides",d.sourceOverrides());view.put("sinkOverrides",d.sinkOverrides());
         view.put("limits",Map.of("journalBytes",settings.journalBytes(),"journalEvents",settings.journalEvents(),"batchSize",settings.batchSize(),"maxFailures",settings.maxFailures()));
         Worker worker=active.get(d.id());TaskRuntime.Health health=completed.get(d.id());

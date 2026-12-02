@@ -15,6 +15,7 @@ This release candidate delivers the M1–M9 single-node EX CDC implementation wi
 - Product and repository renamed to EX CDC / `xzcode/ex-cdc`; new release package names use `ex-cdc-*`. The approved EX Brand artwork is retained.
 - All six offline management database migration directions, with preserved task IDs, credentials, audit and checkpoints.
 - Multi-resource batch creation, group filtering, bulk lifecycle operations and real throughput/event-age samples.
+- Safe draft editing, metadata renaming/grouping, and copying task definitions into new independent generations.
 - Existing `CDC_*` variables, journal fingerprints, encrypted metadata keys, Kafka `CDC_EX` wire format and internal Maven module IDs remain compatible.
 
 ## Included
