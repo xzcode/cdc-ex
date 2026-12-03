@@ -36,6 +36,19 @@ public class CdcApplication {
     }
     static void run(String[] args)throws Exception{
         Map<String,String> env=System.getenv();
+        if("shared-capture".equalsIgnoreCase(env.get("CDC_MODE"))){
+            Path file=Path.of(required(env,"CDC_SHARED_GROUP_FILE"));
+            if(Files.size(file)>1048576)throw new IllegalArgumentException("Shared group file exceeds one MiB");
+            SharedCaptureSpec group=JSON.readValue(Files.readString(file),SharedCaptureSpec.class);
+            Path root=Path.of(required(env,"CDC_DATA_DIR")).toAbsolutePath().normalize();
+            try(var runner=SharedCaptureRunner.open(group,root,new ConnectorRegistry())){
+                var stopped=new CountDownLatch(1);
+                Thread hook=new Thread(()->{runner.requestStop();try{stopped.await(60,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}},"cdc-shared-stop");
+                Runtime.getRuntime().addShutdownHook(hook);
+                try{runner.run();}finally{stopped.countDown();try{Runtime.getRuntime().removeShutdownHook(hook);}catch(IllegalStateException ignored){}}
+            }
+            return;
+        }
         if("migrate-control".equalsIgnoreCase(env.get("CDC_MODE"))){ControlMigration.run(env);return;}
         if("server".equalsIgnoreCase(env.get("CDC_MODE"))){
             String address=env.getOrDefault("CDC_BIND","127.0.0.1");
