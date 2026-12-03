@@ -123,6 +123,8 @@ jobs:
           - {name: Reviewed MySQL to MariaDB table provisioning, script: structure, source: MYSQL, target: MARIADB}
           - {name: Reviewed MariaDB to MySQL table provisioning, script: structure, source: MARIADB, target: MYSQL}
           - {name: Reviewed PostgreSQL table provisioning, script: structure, source: POSTGRESQL, target: POSTGRESQL}
+          - {name: MySQL shared native capture and independent recovery, script: shared-capture, source: MYSQL}
+          - {name: MariaDB shared native capture and independent recovery, script: shared-capture, source: MARIADB}
     env:
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:MaxDirectMemorySize=64m
       CDC_TEST_SOURCE_TYPE: ${{ matrix.source }}

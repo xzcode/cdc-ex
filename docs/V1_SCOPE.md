@@ -38,3 +38,5 @@ Comparisons require an inactive task, an empty pending queue and the caller's as
 Dependencies and exact packed hashes are included with each release. The release workload records performance in its stated fixture environment; it is not a general throughput or production availability guarantee.
 
 The post-rc.1 development branch supports optional external management repositories; see [CONTROL_DATABASE.md](CONTROL_DATABASE.md). The published rc.1 compatibility contract is unchanged.
+
+The experimental shared-capture CLI mode is a distinct new group generation for MySQL/MariaDB with independent target queues. Existing server tasks and published rc.3 retain one native stream per task. See [SHARED_CAPTURE.md](SHARED_CAPTURE.md).

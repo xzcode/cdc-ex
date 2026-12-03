@@ -78,3 +78,5 @@ Comparison requires an inactive task, no pending journal events and an operator 
 The management task model supports optional group labels and restricted per-resource selectors on saved connection templates. Batch-created tasks remain separate generations and retain existing journal/identity fences. See [BATCH_TASKS.md](BATCH_TASKS.md).
 
 The create-only SQL structure API is separate from capture validation and journals. It compares physical catalog metadata, regenerates reviewed statements on the target connection, and refuses any retained generation. Shared capture is a future generation format, not a reinterpretation of existing offsets; see [SHARED_CAPTURE_DESIGN.md](SHARED_CAPTURE_DESIGN.md).
+
+A separate development CLI shared-capture runner pins a group manifest and routes one native MySQL/MariaDB batch into all affected member journals before returning to native offset acknowledgement. See [SHARED_CAPTURE.md](SHARED_CAPTURE.md) for fixed-membership boundaries and recovery.

@@ -1,0 +1,73 @@
+{
+  "id": "orders-group",
+  "members": [
+    {
+      "id": "orders",
+      "source": {
+        "type": "MYSQL",
+        "options": {
+          "host": "source.example.invalid",
+          "port": "3306",
+          "user": "cdc",
+          "password": "REPLACE_ME",
+          "database": "commerce",
+          "table": "orders",
+          "sslMode": "VERIFY_IDENTITY",
+          "replicationServerId": "59001"
+        }
+      },
+      "sink": {
+        "type": "MYSQL",
+        "options": {
+          "host": "target.example.invalid",
+          "port": "3306",
+          "user": "cdc",
+          "password": "REPLACE_ME",
+          "database": "commerce_replica",
+          "table": "orders",
+          "sslMode": "VERIFY_IDENTITY"
+        }
+      },
+      "snapshotMode": "initial",
+      "mapping": {
+        "rename": {},
+        "conversions": {},
+        "exclude": []
+      }
+    },
+    {
+      "id": "order_items",
+      "source": {
+        "type": "MYSQL",
+        "options": {
+          "host": "source.example.invalid",
+          "port": "3306",
+          "user": "cdc",
+          "password": "REPLACE_ME",
+          "database": "commerce",
+          "table": "order_items",
+          "sslMode": "VERIFY_IDENTITY",
+          "replicationServerId": "59001"
+        }
+      },
+      "sink": {
+        "type": "MYSQL",
+        "options": {
+          "host": "target.example.invalid",
+          "port": "3306",
+          "user": "cdc",
+          "password": "REPLACE_ME",
+          "database": "commerce_replica",
+          "table": "order_items",
+          "sslMode": "VERIFY_IDENTITY"
+        }
+      },
+      "snapshotMode": "initial",
+      "mapping": {
+        "rename": {},
+        "conversions": {},
+        "exclude": []
+      }
+    }
+  ]
+}

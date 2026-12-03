@@ -275,3 +275,5 @@ The delivery guarantee is at least once. Local receipt deduplication and determi
 See [CONTROL_DATABASE.md](CONTROL_DATABASE.md) for startup variables, binding and backup requirements. Use a dedicated external database for each deployment and keep its local journal directory. The existing release tag is unchanged.
 
 To switch the management database, stop tasks and the service and use the explicit post-rc.2 offline migration procedure in [CONTROL_DATABASE.md](CONTROL_DATABASE.md). Back up the complete local directory and original control repository first. Never switch a bound backend by editing the binding file.
+
+For the development-only fixed-membership shared MySQL/MariaDB CLI mode, see [SHARED_CAPTURE.md](SHARED_CAPTURE.md). Back up the entire group directory; it is not interchangeable with a server or single-task directory.

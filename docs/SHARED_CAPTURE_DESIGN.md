@@ -1,6 +1,6 @@
 # Shared capture stream: next-stage design and migration boundaries
 
-Status: design only; not enabled in this build. Existing independent workers remain authoritative.
+Status: first fixed-membership CLI implementation exists; see [SHARED_CAPTURE.md](SHARED_CAPTURE.md). Existing server-managed workers remain independent. Online enrollment, generation conversion and server management remain design work.
 
 A safe shared capture group needs a single group-native source identity and durable offset/history, explicit fixed membership, a persistent group generation manifest, and independent target delivery cursors. It is not safe to simply give multiple current Debezium tasks the same replication client ID or offsets.
 

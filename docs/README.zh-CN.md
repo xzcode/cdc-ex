@@ -73,3 +73,5 @@ rc.3 之后的开发分支新增[运维中心与自动恢复](OPERATIONS.md)：�
 开发版本增加全库资源分页发现、分批创建/启停，以及[邮件和 Webhook 告警通知](NOTIFICATIONS.md)。默认不发送外部通知。
 
 开发版本新增[目标结构审核与建表](STRUCTURE_MANAGEMENT.md)，支持 SQL 同族组合的缺失表创建及结构差异报告，不修改已有目标表。
+
+开发版本新增[共享 Binlog 捕获 CLI](SHARED_CAPTURE.md)，同一 MySQL/MariaDB 数据库固定成员组共享一个原生捕获流，各表独立持久化和投递。暂未接入管理界面，也不迁移已有任务代次。

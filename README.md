@@ -84,3 +84,5 @@ The post-rc.3 development branch adds [persistent monitoring and safe automatic 
 Development additions: full namespace discovery and [external alert notifications](docs/NOTIFICATIONS.md) with persistent delivery status.
 
 Development: [reviewed SQL target table preparation](docs/STRUCTURE_MANAGEMENT.md) and read-only structural differences are available for supported SQL pairs.
+
+Development: [experimental shared native capture CLI](docs/SHARED_CAPTURE.md) for fixed MySQL/MariaDB groups, with one native stream and independent durable destination queues.

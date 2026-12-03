@@ -35,3 +35,5 @@ Post-rc.3 operations: [OPERATIONS.md](OPERATIONS.md), optional bounded same-gene
 Post-rc.3 full namespace discovery and external notifications: ordered resource pagination, same-name matching, chunked task creation and lifecycle operations; [NOTIFICATIONS.md](NOTIFICATIONS.md) covers durable SMTP/HTTPS delivery.
 
 Post-rc.3 target preparation: [STRUCTURE_MANAGEMENT.md](STRUCTURE_MANAGEMENT.md), reviewed create-only SQL targets, structural difference reporting, stale plan guards and batch workspace integration. Shared capture is explicitly deferred pending the [group durability design](SHARED_CAPTURE_DESIGN.md).
+
+Development shared capture: [SHARED_CAPTURE.md](SHARED_CAPTURE.md), fixed MySQL/MariaDB multi-table CLI groups, one native stream with per-member durable journals and independent sink workers. Server/UI group lifecycle, online enrollment, cutover of existing generations and production resource measurements remain deferred.
