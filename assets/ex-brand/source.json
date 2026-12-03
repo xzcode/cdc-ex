@@ -1,16 +1,22 @@
 {
-  "brand_version": "1.0",
-  "revision": "v1.0.0-rollout.1",
+  "brand_version": "2.0",
+  "revision": "2.4",
   "repository": "xzcode/ex-brand",
-  "commit": "7086bb1e6c74a72b023703cd52630376118e7777",
+  "commit": "d323d9f81769b0c82ec561887cd49130a57c15c4",
   "product": "cdc-ex",
-  "native_sha256": "0253444c763ab48140ed5e0d211c671345866469b031b8c3c96bd7575d535a41",
-  "quality": "approved source-derived raster exports; not native HD",
+  "native_sha256": "b7d736c4d21e72c0b52233b093f5a881ea06dd4af4d3a32b72fa07428ac1014b",
+  "quality": "Verified approved raster source, transparent platform exports; larger sizes interpolated.",
+  "current_asset_id": "ex-cdc",
+  "source_sha256": "61732b7fa6d0b25bc0293034f7b1146d51ca3fd42d15061eb0830e5cb75aa4d2",
   "files": {
     "assets/ex-brand/icon.png": {
-      "sha256": "0253444c763ab48140ed5e0d211c671345866469b031b8c3c96bd7575d535a41",
-      "source": "icons/cdc-ex/native.png"
+      "sha256": "b7d736c4d21e72c0b52233b093f5a881ea06dd4af4d3a32b72fa07428ac1014b",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-cdc/native.png"
+    },
+    "cdc-web/public/favicon.svg": {
+      "sha256": "8f4cd4de71cf3fe7ff930eefd696dc229f7f42d4e11e167731725413caa8bffe",
+      "source": "SVG wrapper of design/v2.0/rollout/v2.4/icons/ex-cdc/native.png"
     }
   },
-  "notes": "All product logos use the same locked artwork. Existing system status/notification glyphs are not product logos. The canonical PNG is also embedded in the pre-existing public favicon.svg; both the management logo and favicon reuse that allowed path. No changes to API authentication or CSP."
+  "notes": "Existing status/tray glyphs and application identifiers are unchanged. Mobile builds and native shell appearance still require platform verification."
 }
