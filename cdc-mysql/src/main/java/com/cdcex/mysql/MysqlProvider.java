@@ -84,6 +84,37 @@ public class MysqlProvider implements ConnectorProvider {
         }
     }
     protected SourceConnector capture(MysqlTaskConfig cfg,String taskId){return new MysqlSource(cfg,taskId);}
+    protected SourceConnector sharedCapture(MysqlTaskConfig cfg,String groupId,List<String> tables){return new MysqlSource(cfg,groupId,tables);}
+    /** Fixed membership, one native offset stream. All member schemas are pinned before any capture. */
+    public SourceConnector openSharedSource(List<Endpoint> endpoints,SourceContext context)throws Exception{
+        if(endpoints.size()<2)throw new IllegalArgumentException("Shared capture requires multiple tables");
+        Endpoint first=endpoints.getFirst();var e=sql(first);
+        Map<String,String> common=new TreeMap<>(first.options());common.remove("table");
+        Map<String,Inspection> pinned=new LinkedHashMap<>();
+        for(Endpoint endpoint:endpoints){
+            Map<String,String> options=new TreeMap<>(endpoint.options());options.remove("table");
+            if(!first.type().equals(endpoint.type())||!common.equals(options))throw new IllegalArgumentException("Shared capture members must use identical source configuration except table");
+            String table=sql(endpoint).table();
+            if(pinned.putIfAbsent(table,inspect(endpoint,Role.SOURCE))!=null)throw new IllegalArgumentException("Duplicate capture table");
+        }
+        if(!context.fresh()){
+            Path offsets=context.directory().resolve("offsets.dat"),history=context.directory().resolve("schema-history.dat");
+            if(!Files.isRegularFile(offsets,LinkOption.NOFOLLOW_LINKS)||!Files.isRegularFile(history,LinkOption.NOFOLLOW_LINKS)||Files.size(history)==0)throw new IllegalStateException("Missing shared binlog recovery state");
+            AtomicOffsetStore.readOffsets(offsets);
+            if("initial".equals(context.snapshotMode())&&!AtomicOffsetStore.snapshotComplete(offsets))throw new IllegalStateException("Interrupted shared snapshot; reconcile a new generation");
+        }
+        var delegate=sharedCapture(new MysqlTaskConfig(e,e,serverId(first),context.directory(),context.snapshotMode(),1,1),context.taskId(),List.copyOf(pinned.keySet()));
+        return new SourceConnector(){
+            public void run(DurableReceiver receiver)throws Exception{delegate.run(batch->{
+                for(Endpoint endpoint:endpoints){
+                    Inspection old=pinned.get(endpoint.require("table")),current=inspect(endpoint,Role.SOURCE);
+                    if(!old.identity().equals(current.identity())||!old.details().get("schema").equals(current.details().get("schema")))throw new IllegalStateException("Shared source identity or schema changed");
+                }
+                receiver.accept(batch);
+            });}
+            public void close()throws Exception{delegate.close();}
+        };
+    }
     @Override public SourceConnector openSource(Endpoint endpoint,SourceContext context) throws Exception {
         var e=sql(endpoint);
         if(!context.fresh()){

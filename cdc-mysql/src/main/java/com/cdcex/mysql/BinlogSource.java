@@ -14,11 +14,20 @@ import java.util.regex.Pattern;
 public abstract class BinlogSource implements SourceConnector {
     private final MysqlTaskConfig config;
     private final String namespace;
+    private final List<String> tables;
+    private final Set<String> tableSet;
     private volatile DebeziumEngine<RecordChangeEvent<SourceRecord>> engine;
     private volatile boolean closed;
     protected BinlogSource(MysqlTaskConfig config){this(config,"legacy");}
     protected BinlogSource(MysqlTaskConfig config,String taskId){
-        this.config=config;if(taskId==null||!taskId.matches("[A-Za-z0-9_-]{1,64}"))throw new IllegalArgumentException("Invalid capture namespace");namespace="cdc-ex-"+taskId;
+        this(config,taskId,List.of(config.source().table()));
+    }
+    protected BinlogSource(MysqlTaskConfig config,String taskId,List<String> tables){
+        this.config=config;if(taskId==null||!taskId.matches("[A-Za-z0-9_-]{1,64}"))throw new IllegalArgumentException("Invalid capture namespace");
+        this.tables=List.copyOf(tables);this.tableSet=Set.copyOf(tables);
+        if(tables.isEmpty()||tableSet.size()!=tables.size())throw new IllegalArgumentException("Invalid shared capture tables");
+        tables.forEach(MysqlTaskConfig::identifier);
+        namespace="cdc-ex-"+taskId;
     }
     protected abstract String connectorClass();
     static Map<String,Object> row(Object obj){
@@ -81,7 +90,7 @@ public abstract class BinlogSource implements SourceConnector {
         p.setProperty("database.user",e.user());p.setProperty("database.password",e.password());
         p.setProperty("database.ssl.mode",e.connectorSslMode());
         p.setProperty("database.server.id",Long.toString(config.replicationServerId()));p.setProperty("topic.prefix",namespace);
-        p.setProperty("database.include.list",Pattern.quote(e.database()));p.setProperty("table.include.list",Pattern.quote(e.database()+"."+e.table()));
+        p.setProperty("database.include.list",Pattern.quote(e.database()));p.setProperty("table.include.list",String.join(",",tables.stream().map(table->Pattern.quote(e.database()+"."+table)).toList()));
         p.setProperty("offset.storage","com.cdcex.debezium.AtomicOffsetStore");
         p.setProperty("offset.storage.file.filename",config.directory().resolve("offsets.dat").toString());
         p.setProperty("offset.flush.interval.ms","0");
@@ -105,7 +114,19 @@ public abstract class BinlogSource implements SourceConnector {
                 List<ChangeEvent> batch=new ArrayList<>();
                 for(var r:records){
                     if(com.cdcex.debezium.DebeziumMetadata.isHeartbeat(r.record(),namespace))continue;
-                    ChangeEvent event=normalize(r.record(),config.source().database(),config.source().table());if(event!=null)batch.add(event);
+                    SourceRecord record=r.record();
+                    // A DDL event can affect any member, including a quoted rename with two names.
+                    // Reuse the original strict DDL guard for every selected table.
+                    if(tables.size()>1&&record.value() instanceof Struct envelope&&envelope.schema().field("op")==null){
+                        for(String table:tables)normalize(record,config.source().database(),table);
+                        continue;
+                    }
+                    ChangeEvent event=normalize(record,config.source().database(),config.source().table());
+                    if(event!=null){
+                        if(tables.size()>1&&(!config.source().database().equals(event.database())||!tableSet.contains(event.table())))
+                            throw new IllegalStateException("Unexpected shared capture resource");
+                        batch.add(event);
+                    }
                 }
                 try{receiver.accept(batch);}catch(InterruptedException e){throw e;}catch(Exception e){throw new IllegalStateException("Durable capture rejected",e);}
                 for(var r:records)committer.markProcessed(r);
