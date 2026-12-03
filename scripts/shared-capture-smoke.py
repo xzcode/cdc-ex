@@ -110,7 +110,9 @@ with tempfile.TemporaryDirectory(prefix="ex-cdc-shared-") as directory:
         wait(lambda:sql("SELECT name FROM dst.a WHERE id=4")=="continued-a" and stats("b")[1]>=2)
         assert capture_count()=="1"
         stop(kill=True)
-        wait(lambda:capture_count()=="0")
+        # A server-side Binlog Dump thread can remain visible until socket failure
+        # is observed or the same client ID reconnects. Count the new live stream
+        # after it has resumed and delivered real events, not the idle dead peer.
         online()
         # Reject membership/config changes before source restart, and never recreate a missing journal.
         changed=copy.deepcopy(group);changed["members"][0]["mapping"]={"rename":{},"exclude":["name"],"conversions":{}}
