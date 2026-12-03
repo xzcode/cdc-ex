@@ -86,7 +86,7 @@ public class MysqlProvider implements ConnectorProvider {
     protected SourceConnector capture(MysqlTaskConfig cfg,String taskId){return new MysqlSource(cfg,taskId);}
     protected SourceConnector sharedCapture(MysqlTaskConfig cfg,String groupId,List<String> tables){return new MysqlSource(cfg,groupId,tables);}
     /** Fixed membership, one native offset stream. All member schemas are pinned before any capture. */
-    public SourceConnector openSharedSource(List<Endpoint> endpoints,SourceContext context)throws Exception{
+    public SourceConnector openSharedSource(List<Endpoint> endpoints,SourceContext context,Map<String,Inspection> expected)throws Exception{
         if(endpoints.size()<2)throw new IllegalArgumentException("Shared capture requires multiple tables");
         Endpoint first=endpoints.getFirst();var e=sql(first);
         Map<String,String> common=new TreeMap<>(first.options());common.remove("table");
@@ -95,7 +95,9 @@ public class MysqlProvider implements ConnectorProvider {
             Map<String,String> options=new TreeMap<>(endpoint.options());options.remove("table");
             if(!first.type().equals(endpoint.type())||!common.equals(options))throw new IllegalArgumentException("Shared capture members must use identical source configuration except table");
             String table=sql(endpoint).table();
-            if(pinned.putIfAbsent(table,inspect(endpoint,Role.SOURCE))!=null)throw new IllegalArgumentException("Duplicate capture table");
+            Inspection observed=inspect(endpoint,Role.SOURCE),before=expected.get(table);
+            if(before==null||!before.identity().equals(observed.identity())||!before.details().get("schema").equals(observed.details().get("schema")))throw new IllegalStateException("Shared source schema changed during opening");
+            if(pinned.putIfAbsent(table,observed)!=null)throw new IllegalArgumentException("Duplicate capture table");
         }
         if(!context.fresh()){
             Path offsets=context.directory().resolve("offsets.dat"),history=context.directory().resolve("schema-history.dat");
